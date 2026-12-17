@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useEffect, useRef, useState } from "react";
 import * as ec from "echarts/core";
 import { CandlestickChart, LineChart, BarChart } from "echarts/charts";
 import {
@@ -8,7 +8,21 @@ import {
   MarkLineComponent,
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
-import { indicators, decimals, type Quote } from "./market";
+import { indicators, decimals, type Bar } from "./market";
+import { bollinger, channel, studies, trend } from "./technical";
+const panels = {
+  成交量: ["VOL5", "VOL10"],
+  MACD: ["DIF", "DEA", "MACD"],
+  KDJ: ["K", "D", "J"],
+  RSI: ["RSI"],
+  ATR: ["ATR"],
+  DMI: ["PDI", "MDI", "ADX"],
+  OBV: ["OBV"],
+  CCI: ["CCI"],
+  WR: ["WR"],
+  BIAS: ["BIAS"],
+} as const;
+const colors = ["#ffc652", "#e498ff", "#31ebeb"];
 ec.use([
   CandlestickChart,
   LineChart,
@@ -33,15 +47,53 @@ const palette = {
   前低: "#72a9ff",
 };
 type Key = keyof typeof palette;
-export default function Chart({ q, cost }: { q: Quote; cost?: number }) {
+export default function Chart({
+  bars,
+  symbol,
+  name,
+  period,
+  cost,
+}: {
+  bars: Bar[];
+  symbol: string;
+  name: string;
+  period: string;
+  cost?: number;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [keys, set] = useState<Key[]>(["MA5", "MA10", "MA20"]);
   const [days, range] = useState(90);
-  const last = indicators(q.bars),
-    d = decimals(q.symbol);
+  const [panel, show] = useState<keyof typeof panels>("成交量");
+  const [reg, toggle] = useState(false);
+  const metrics = useMemo(() => studies(bars), [bars]);
+  const boll = bollinger(bars),
+    fit = channel(bars),
+    current = metrics.at(-1)!;
+  const last = indicators(bars),
+    d = decimals(symbol);
+  const volume = panel === "成交量";
+  const extra = panels[panel].map((k, i) => ({
+    name: k,
+    type: k === "MACD" ? "bar" : "line",
+    xAxisIndex: 1,
+    yAxisIndex: 1,
+    symbol: "none",
+    lineStyle: { width: 1.3 },
+    color: colors[i],
+    data: metrics.map((m) =>
+      m[k] === null
+        ? "-"
+        : k === "MACD"
+          ? {
+              value: m[k].toFixed(4),
+              itemStyle: { color: m[k] >= 0 ? "#ff545c" : "#16cb91" },
+            }
+          : m[k].toFixed(3),
+    ),
+  }));
   useEffect(() => {
     const chart = ec.init(ref.current!),
-      b = q.bars,
+      b = bars,
       series = b.map((_, i) => indicators(b, i));
     const red = "#ff545c",
       green = "#16cb91";
@@ -81,20 +133,24 @@ export default function Chart({ q, cost }: { q: Quote; cost?: number }) {
       xAxis: axes,
       yAxis: [0, 1].map((gridIndex) => ({
         gridIndex,
-        scale: !gridIndex,
+        scale: !gridIndex || !volume,
         splitNumber: gridIndex ? 2 : 5,
         axisLabel: {
           width: 64,
           align: "right",
           color: "#b8c5d3",
           formatter: (v: number) =>
-            gridIndex ? (v / 10000).toFixed(1) + "万" : v.toFixed(d),
+            gridIndex
+              ? volume || panel === "OBV"
+                ? (v / 10000).toFixed(1) + "万"
+                : String(v)
+              : v.toFixed(d),
         },
         splitLine: { lineStyle: { color: "#202e3d" } },
       })),
       series: [
         {
-          name: "日K",
+          name: period,
           type: "candlestick",
           data: b.map((x) => x.slice(1, 5)),
           itemStyle: {
@@ -120,18 +176,48 @@ export default function Chart({ q, cost }: { q: Quote; cost?: number }) {
           lineStyle: { width: 1.45 },
           data: series.map((s) => s[k]?.toFixed(d) ?? "-"),
         })),
-        {
-          name: "成交量（手）",
-          type: "bar",
-          xAxisIndex: 1,
-          yAxisIndex: 1,
-          data: b.map((x) => ({
-            value: x[5],
-            itemStyle: {
-              color: x[2] > x[1] ? red : x[2] < x[1] ? green : "#8995a2",
-            },
-          })),
-        },
+        ...(reg && fit
+          ? [-1, 0, 1].map((mult, i) => ({
+              type: "line",
+              name: ["回归下轨", "回归中线", "回归上轨"][i],
+              symbol: "none",
+              color: "#9bafff",
+              lineStyle: { width: 1.3, type: mult ? "dashed" : "solid" },
+              data: [
+                ...Array(b.length - 60).fill("-"),
+                ...fit.line.map((x) => (x + mult * fit.margin).toFixed(d)),
+              ],
+            }))
+          : []),
+        ...(current.VWAP !== null
+          ? [
+              {
+                type: "line",
+                name: "近似 VWAP",
+                color: "#f9f1d8",
+                symbol: "none",
+                lineStyle: { width: 1.2, type: "dotted" },
+                data: metrics.map((m) => m.VWAP?.toFixed(d) ?? "-"),
+              },
+            ]
+          : []),
+        ...extra,
+        ...(volume
+          ? [
+              {
+                name: "成交量（手）",
+                type: "bar",
+                xAxisIndex: 1,
+                yAxisIndex: 1,
+                data: b.map((x) => ({
+                  value: x[5],
+                  itemStyle: {
+                    color: x[2] > x[1] ? red : x[2] < x[1] ? green : "#8995a2",
+                  },
+                })),
+              },
+            ]
+          : []),
       ],
     });
     const resize = new ResizeObserver(() => chart.resize());
@@ -140,7 +226,7 @@ export default function Chart({ q, cost }: { q: Quote; cost?: number }) {
       resize.disconnect();
       chart.dispose();
     };
-  }, [q, cost, keys, days]);
+  }, [bars, cost, keys, days, panel, reg, period, d]);
   return (
     <>
       <div className="tools">
@@ -151,7 +237,7 @@ export default function Chart({ q, cost }: { q: Quote; cost?: number }) {
         >
           {[30, 60, 90, 120, 250].map((n) => (
             <option value={n} key={n}>
-              日K · {n}日
+              近 {n} 根
             </option>
           ))}
         </select>
@@ -181,6 +267,13 @@ export default function Chart({ q, cost }: { q: Quote; cost?: number }) {
                   : group[0]}
             </button>
           ))}
+        <button
+          disabled={!fit}
+          className={reg && fit ? "on" : ""}
+          onClick={() => toggle(!reg)}
+        >
+          回归 60
+        </button>
       </div>
       <div className="legend">
         {keys.map((k) => (
@@ -188,14 +281,52 @@ export default function Chart({ q, cost }: { q: Quote; cost?: number }) {
             {k} {last[k]?.toFixed(d) ?? "—"}
           </span>
         ))}
-        <span>成交量（手）</span>
+        {current.VWAP !== null && (
+          <span>近似 VWAP {current.VWAP.toFixed(d)}</span>
+        )}
+        {panels[panel].map((k, i) => (
+          <span key={k} style={{ color: colors[i] }}>
+            {k} {current[k]?.toFixed(3) ?? "—"}
+          </span>
+        ))}
       </div>
       <div
         ref={ref}
         className="chart"
         role="img"
-        aria-label={q.name + "日K线及成交量，滚轮缩放"}
+        aria-label={name + period + panel + "，滚轮缩放"}
       />
+      <div className="tools">
+        {(Object.keys(panels) as Array<keyof typeof panels>).map((k) => (
+          <button
+            className={k === panel ? "on" : ""}
+            key={k}
+            onClick={() => show(k)}
+          >
+            {k}
+          </button>
+        ))}
+      </div>
+      <div className="signals">
+        <b>{period}形态</b>
+        {trend(bars).map((t) => (
+          <span key={t}>{t}</span>
+        ))}
+        {boll && (
+          <span>
+            布林{boll.phase} · 带宽 {boll.width.toFixed(2)}% · %B{" "}
+            {boll.position?.toFixed(1) ?? "—"}%{" "}
+            {boll.rank !== null
+              ? " · 近 " +
+                boll.count +
+                " 期带宽分位 " +
+                boll.rank.toFixed(0) +
+                "%"
+              : ""}
+          </span>
+        )}
+        {fit && <span>60 期回归斜率 {fit.slope.toFixed(4)} / 期</span>}
+      </div>
     </>
   );
 }

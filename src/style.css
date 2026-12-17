@@ -557,3 +557,28 @@ header > button {
     font-size: 11px;
   }
 }
+.signals {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 16px;
+  font-size: 13px;
+  padding: 12px 16px;
+  color: #c3d3e2;
+  border-top: 1px solid var(--border);
+}
+.signals b {
+  color: var(--a);
+}
+.tools.periods {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.periods button {
+  border-color: transparent;
+  font-size: 14px;
+}
+button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}

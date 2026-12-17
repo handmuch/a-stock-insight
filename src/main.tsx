@@ -24,7 +24,7 @@ import {
   indicators,
   type Quote,
 } from "./market";
-import Chart from "./Chart";
+import Periods from "./Periods";
 import "./style.css";
 
 type Position = { cost: number; shares: number };
@@ -89,7 +89,7 @@ function Review({ q }: { q: Quote }) {
       <article>
         <h2>
           <FileText />
-          {title}
+          {title} · 日线
         </h2>
         <p>
           {o > q.prev ? "高开" : o < q.prev ? "低开" : "平开"}，{direction}{" "}
@@ -118,7 +118,7 @@ function Review({ q }: { q: Quote }) {
       <article>
         <h2>
           <TrendingUp />
-          次日推演
+          次日推演 · 日线
         </h2>
         {high !== null && low !== null ? (
           <>
@@ -613,7 +613,7 @@ function App() {
                     </div>
                   )}
                   {q.matches ? (
-                    <Chart q={q} cost={pos?.cost} />
+                    <Periods q={q} cost={pos?.cost} />
                   ) : (
                     <p>行情未通过校验，已暂停绘图与推演，请稍后刷新。</p>
                   )}
