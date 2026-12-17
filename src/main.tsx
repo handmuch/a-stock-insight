@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  refreshWindow,
   sparkPoints,
   indices,
   funds,
@@ -220,6 +221,23 @@ function App() {
     [code, enter] = useState(""),
     [error, fail] = useState("");
   const [quotes, set] = useState<Quotes>({});
+  const [auto, setAuto] = useState(
+    () => localStorage.getItem("asi-refresh") !== "off",
+  );
+  const [windowOpen, session] = useState(() => refreshWindow(new Date()));
+  useEffect(() => {
+    function tick() {
+      const allowed = refreshWindow(new Date());
+      session(allowed);
+      if (auto && allowed && !document.hidden) reload((v) => v + 1);
+    }
+    const timer = setInterval(tick, 60000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [auto]);
   const group = tab === 3 ? funds : indices;
   const ids = [
     ...new Set([
@@ -305,7 +323,13 @@ function App() {
                         {r.name}
                         <small>
                           {s.slice(2)}
-                          {!r.today ? " · 历史" : ""}
+                          {r.cached
+                            ? " · 缓存"
+                            : !r.matches
+                              ? " · 待核"
+                              : !r.today
+                                ? " · 历史"
+                                : ""}
                         </small>
                       </span>
                       <span>{r.price.toFixed(decimals(s))}</span>
@@ -370,8 +394,18 @@ function App() {
           />
         </form>
         <button
+          aria-pressed={auto}
+          className="refresh-mode"
+          title="北京时间交易时段每分钟刷新，15:05 和 15:35 补刷"
           onClick={() => {
-            set({});
+            localStorage.setItem("asi-refresh", auto ? "off" : "on");
+            setAuto(!auto);
+          }}
+        >
+          {auto ? (windowOpen ? "自动 · 60秒" : "自动 · 休市") : "仅手动"}
+        </button>
+        <button
+          onClick={() => {
             reload((v) => v + 1);
           }}
         >
@@ -395,7 +429,11 @@ function App() {
                       {r.price.toFixed(2)}
                     </strong>
                     <span className={tone(change(r))}>
-                      {pct(change(r))} <em>{r.time.slice(5, 16)}</em>
+                      {pct(change(r))}{" "}
+                      <em>
+                        {r.time.slice(5, 16)}
+                        {r.cached ? " 缓存" : !r.matches ? " 待核" : ""}
+                      </em>
                     </span>
                     {r.matches && <Spark q={r} />}
                   </>
@@ -432,7 +470,7 @@ function App() {
                   <Activity />
                   {tabs[tab]}
                 </h2>
-                <small>腾讯行情 · 点击名称查看日线与量价复盘</small>
+                <small>腾讯 / 新浪 · 点击查看日线与核验状态</small>
                 <div className="rank muted">
                   <span>名称</span>
                   <span>涨跌幅</span>
@@ -449,6 +487,7 @@ function App() {
                             {r.name}
                             <small>
                               {s} · {r.time.slice(5, 16)}
+                              {r.cached ? " 缓存" : !r.matches ? " 待核" : ""}
                             </small>
                           </span>
                           <span className={tone(change(r))}>
@@ -456,7 +495,7 @@ function App() {
                           </span>
                           <span>{r.amount.toFixed(2)} 亿</span>
                           <span>
-                            {r.matches
+                            {r.matches && r.time.slice(11, 16) >= "15:00"
                               ? (indicators(r.bars).ratio?.toFixed(2) ?? "—")
                               : "—"}
                           </span>
@@ -508,7 +547,7 @@ function App() {
                         </button>
                       </h1>
                       <small>
-                        腾讯行情 · {q.time}{" "}
+                        {q.cached ? "缓存" : q.source + "行情"} · {q.time}{" "}
                         {!q.today
                           ? "历史快照"
                           : q.time.slice(11, 16) < "15:00"
@@ -548,6 +587,21 @@ function App() {
                       </button>
                     )}
                   </div>
+                  <div
+                    className={
+                      "source " +
+                      (!q.matches || !q.comparison || q.cached ? "warn" : "")
+                    }
+                  >
+                    {q.check}
+                    {q.comparison && !q.cached && (
+                      <span>
+                        新浪 {q.comparison.price.toFixed(d)} ·{" "}
+                        {q.comparison.time}
+                      </span>
+                    )}
+                    {q.cached && <span>仅供历史查看</span>}
+                  </div>
                   {pos && (
                     <div className="legend">
                       持有 {pos.shares} 股 / 份　成本 {pos.cost}　
@@ -561,7 +615,7 @@ function App() {
                   {q.matches ? (
                     <Chart q={q} cost={pos?.cost} />
                   ) : (
-                    <p>日线与快照不一致，已暂停绘图与推演，请稍后刷新。</p>
+                    <p>行情未通过校验，已暂停绘图与推演，请稍后刷新。</p>
                   )}
                 </article>
                 {q.matches && <Review q={q} />}

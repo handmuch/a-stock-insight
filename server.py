@@ -2,20 +2,16 @@
 import json
 import re
 from datetime import datetime
-from urllib.request import Request, urlopen
-from zoneinfo import ZoneInfo
+from concurrent.futures import ThreadPoolExecutor
+
+from feeds import (CN, FEED_ERRORS, minute_bars, persist, raw_days, read,
+                   reconcile, sina, validate)
 
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
 app = FastAPI(title="A-Stock Insight")
-CN = ZoneInfo("Asia/Shanghai")
-
-
-def read(url, charset="utf-8"):
-    req = Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urlopen(req, timeout=8) as response:
-        return response.read().decode(charset)
+workers = ThreadPoolExecutor(max_workers=8)
 
 
 def normalize(symbol, data):
@@ -35,7 +31,7 @@ def normalize(symbol, data):
     price, prev = map(float, q[3:5])
     if not (price > 0 and prev > 0):
         raise ValueError("无交易价格")
-    last = bars[-1]
+    last = validate(bars)[-1]
     matches = (last[0] == date.date().isoformat()
                and all(abs(last[i] - float(q[j])) < 0.0001
                        for i, j in [(1, 5), (2, 3), (3, 34), (4, 33)])
@@ -46,22 +42,66 @@ def normalize(symbol, data):
                 adjusted="qfqday" in data, today=datetime.now(CN).date() == date.date())
 
 
-@app.get("/api/quote/{symbol}")
-def quote(symbol: str):
+def primary(symbol):
+    mode = "" if symbol.startswith(("sh5", "sz15", "sz16")) else "qfq"
+    url = "https://ifzq.gtimg.cn/appstock/app/fqkline/get?param="
+    payload = json.loads(read(f"{url}{symbol},day,,,360,{mode}"))
+    return normalize(symbol, payload["data"][symbol])
+
+
+def attempt(fetch, symbol):
+    try:
+        return fetch(symbol)
+    except FEED_ERRORS:
+        return None
+
+
+def check_symbol(symbol):
     if not re.fullmatch(r"(sh|sz|bj)[0-9]{6}", symbol):
         raise HTTPException(400, "证券代码格式错误")
-    # ETF adjusted data can lose the third decimal place.
-    mode = "" if symbol.startswith(("sh5", "sz15", "sz16")) else "qfq"
-    url = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param="
+
+
+@app.get("/api/quote/{symbol}")
+def quote(symbol: str):
+    check_symbol(symbol)
+    other = workers.submit(attempt, sina, symbol)
+    main = attempt(primary, symbol)
     try:
-        payload = json.loads(read(f"{url}{symbol},day,,,360,{mode}"))
-        if symbol not in (payload.get("data") or {}):
-            raise HTTPException(404, "未找到该证券，请核对代码或交易所")
-        return normalize(symbol, payload["data"][symbol])
-    except HTTPException:
-        raise
-    except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
-        raise HTTPException(502, "行情不可用或字段异常，请稍后刷新") from exc
+        result = reconcile(main, other.result(), datetime.now(CN))
+    except FEED_ERRORS as exc:
+        previous = persist(symbol, "quote")
+        if previous:
+            return dict(previous, cached=True, today=False, check="离线缓存 · 刷新失败")
+        raise HTTPException(502, "未取得行情，请检查证券代码或网络") from exc
+    if result["matches"]:
+        persist(symbol, "quote", result)
+    return result
+
+
+@app.get("/api/series/{symbol}/{period}")
+def series(symbol: str, period: str):
+    check_symbol(symbol)
+    if period not in ("raw", "m1", "m5", "m15", "m30", "m60"):
+        raise HTTPException(400, "不支持该周期")
+    previous = persist(symbol, period)
+    try:
+        raw = period == "raw"
+        bars = raw_days(symbol) if raw else minute_bars(symbol, period)
+        if previous and previous["time"] > bars[-1][0]:
+            raise ValueError("上游回退")
+        if not raw and previous:
+            # Only extend a continuous window. Never bridge a missing interval.
+            old = previous["bars"]
+            if any(row[0] == bars[0][0] for row in old):
+                bars = ([row for row in old if row[0] < bars[0][0]] + bars)[-10000:]
+        result = dict(symbol=symbol, period=period, time=bars[-1][0], bars=bars,
+                      source="新浪" if raw else "腾讯", cached=False)
+        persist(symbol, period, result)
+        return result
+    except FEED_ERRORS as exc:
+        if previous:
+            return dict(previous, cached=True)
+        raise HTTPException(502, "此周期行情不可用，请稍后重试") from exc
 
 
 @app.get("/api/radar/{kind}")

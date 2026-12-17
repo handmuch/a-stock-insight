@@ -10,6 +10,10 @@ export type Quote = {
   matches: boolean;
   adjusted: boolean;
   today: boolean;
+  cached: boolean;
+  source: string;
+  check: string;
+  comparison?: { time: string; price: number };
 };
 export const indices = [
   "sh000001",
@@ -73,4 +77,43 @@ export function sparkPoints(prices: number[]) {
         (spread ? 45 - ((p - low) * 42) / spread : 24),
     )
     .join(" ");
+}
+
+// Shanghai Stock Exchange annual holiday notice, weekends excluded separately.
+export function refreshWindow(now: Date) {
+  const parts = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const time = Object.fromEntries(parts.map((x) => [x.type, x.value]));
+  const day = time.month + time.day,
+    clock = time.hour + time.minute;
+  const weekday = new Date(
+    time.year + "-" + time.month + "-" + time.day + "T00:00:00Z",
+  ).getUTCDay();
+  if (weekday === 0 || weekday === 6) return false;
+  if (
+    time.year === "2026" &&
+    [
+      ["0101", "0103"],
+      ["0215", "0223"],
+      ["0404", "0406"],
+      ["0501", "0505"],
+      ["0619", "0621"],
+      ["0925", "0927"],
+      ["1001", "1007"],
+    ].some(([a, b]) => day >= a && day <= b)
+  )
+    return false;
+  return (
+    (clock >= "0930" && clock <= "1130") ||
+    (clock >= "1300" && clock <= "1500") ||
+    clock === "1505" ||
+    clock === "1535"
+  );
 }

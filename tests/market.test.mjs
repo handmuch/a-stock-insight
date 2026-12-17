@@ -44,3 +44,11 @@ test("大数值与平盘缩略图不越界", () => {
   assert.equal(sparkPoints([3000, 3500, 4000]), "0,45 75,24 150,3");
   assert.equal(sparkPoints([20, 20]), "0,24 150,24");
 });
+import { refreshWindow } from "../src/market.ts";
+test("北京时间、午休、周末、节日与盘后补刷", () => {
+  const active = (s) => refreshWindow(new Date("2026-" + s + ":00+08:00"));
+  for (const t of ["12-17T09:30", "12-17T14:59", "12-17T15:05"])
+    assert.equal(active(t), true);
+  for (const t of ["12-17T11:31", "12-17T18:00", "12-19T13:05", "10-01T10:00"])
+    assert.equal(active(t), false);
+});
