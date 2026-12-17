@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { symbol, indicators, sparkPoints } from "../src/market.ts";
+test("交易所消歧及输入校验", () => {
+  for (const [input, key] of [
+    ["000001", "sz000001"],
+    ["SH000001", "sh000001"],
+    ["600000", "sh600000"],
+    ["920001", "bj920001"],
+    ["510300", "sh510300"],
+    ["0000", null],
+    ["/123456", null],
+  ])
+    assert.equal(symbol(input), key);
+});
+const bars = Array.from({ length: 21 }, (_, i) => [
+  "day",
+  i + 1,
+  i + 1,
+  i + 1,
+  i + 1,
+  100,
+]);
+test("均线与总体标准差", () => {
+  const r = indicators(bars);
+  assert.equal(r.MA5, 19);
+  assert.equal(r.MA20, 11.5);
+  assert.equal(r.MA250, null);
+  assert.equal(r.BOLL上, 11.5 + 2 * Math.sqrt(33.25));
+});
+test("突破和量比基准排除当日", () => {
+  const r = indicators([...bars, ["today", 100, 110, 99, 111, 200]]);
+  assert.equal(r.前高, 21);
+  assert.equal(r.前低, 2);
+  assert.equal(r.ratio, 2);
+});
+test("样本不足不填零", () => {
+  const r = indicators(bars.slice(0, 4));
+  assert.equal(r.BOLL下, null);
+  assert.equal(r.ratio, null);
+  assert.equal(r.前低, null);
+});
+test("大数值与平盘缩略图不越界", () => {
+  assert.equal(sparkPoints([3000, 3500, 4000]), "0,45 75,24 150,3");
+  assert.equal(sparkPoints([20, 20]), "0,24 150,24");
+});
