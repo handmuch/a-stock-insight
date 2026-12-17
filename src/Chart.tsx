@@ -6,10 +6,12 @@ import {
   GridComponent,
   DataZoomComponent,
   MarkLineComponent,
+  MarkAreaComponent,
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 import { indicators, decimals, type Bar } from "./market";
-import { bollinger, channel, studies, trend } from "./technical";
+import { distribution, zones } from "./levels";
+import { swingLines, bollinger, channel, studies, trend } from "./technical";
 const panels = {
   成交量: ["VOL5", "VOL10"],
   MACD: ["DIF", "DEA", "MACD"],
@@ -31,6 +33,7 @@ ec.use([
   GridComponent,
   DataZoomComponent,
   MarkLineComponent,
+  MarkAreaComponent,
   CanvasRenderer,
 ]);
 const palette = {
@@ -64,6 +67,8 @@ export default function Chart({
   const [keys, set] = useState<Key[]>(["MA5", "MA10", "MA20"]);
   const [days, range] = useState(90);
   const [panel, show] = useState<keyof typeof panels>("成交量");
+  const [swing, connect] = useState(false);
+  const lines = useMemo(() => swingLines(bars), [bars]);
   const [reg, toggle] = useState(false);
   const metrics = useMemo(() => studies(bars), [bars]);
   const boll = bollinger(bars),
@@ -71,6 +76,24 @@ export default function Chart({
     current = metrics.at(-1)!;
   const last = indicators(bars),
     d = decimals(symbol);
+  const [shaded, shade] = useState(false);
+  const levels = useMemo(() => {
+    if (bars.length < 21) return [];
+    const close = bars.at(-1)![2],
+      mid = fit?.line.at(-1);
+    return zones(close, current.ATR, {
+      MA10: last.MA10,
+      MA20: last.MA20,
+      MA60: last.MA60,
+      前高: last.前高,
+      前低: last.前低,
+      布林上轨: last.BOLL上,
+      布林下轨: last.BOLL下,
+      回归上轨: mid && fit ? mid + fit.margin : null,
+      回归下轨: mid && fit ? mid - fit.margin : null,
+      成交密集: distribution(bars)?.peak.price ?? null,
+    });
+  }, [bars]);
   const volume = panel === "成交量";
   const extra = panels[panel].map((k, i) => ({
     name: k,
@@ -159,6 +182,20 @@ export default function Chart({
             borderColor: red,
             borderColor0: green,
           },
+          markArea: shaded
+            ? {
+                silent: true,
+                data: levels.map((z) => [
+                  {
+                    yAxis: z.low,
+                    itemStyle: {
+                      color: z.side === "支撑" ? "#439cff33" : "#ffab4533",
+                    },
+                  },
+                  { yAxis: z.high },
+                ]),
+              }
+            : undefined,
           markLine: cost
             ? {
                 symbol: "none",
@@ -176,6 +213,16 @@ export default function Chart({
           lineStyle: { width: 1.45 },
           data: series.map((s) => s[k]?.toFixed(d) ?? "-"),
         })),
+        ...(swing
+          ? lines.map(({ name, data }) => ({
+              name,
+              type: "line",
+              symbol: "none",
+              color: name === "低点连线" ? "#54b4ff" : "#ffb35a",
+              lineStyle: { width: 1.6, type: "dashed" },
+              data: data.map((x) => x?.toFixed(d) ?? "-"),
+            }))
+          : []),
         ...(reg && fit
           ? [-1, 0, 1].map((mult, i) => ({
               type: "line",
@@ -226,7 +273,20 @@ export default function Chart({
       resize.disconnect();
       chart.dispose();
     };
-  }, [bars, cost, keys, days, panel, reg, period, d]);
+  }, [
+    bars,
+    cost,
+    keys,
+    days,
+    panel,
+    reg,
+    period,
+    d,
+    shaded,
+    levels,
+    swing,
+    lines,
+  ]);
   return (
     <>
       <div className="tools">
@@ -273,6 +333,20 @@ export default function Chart({
           onClick={() => toggle(!reg)}
         >
           回归 60
+        </button>
+        <button
+          disabled={!lines.length}
+          className={swing ? "on" : ""}
+          onClick={() => connect(!swing)}
+        >
+          趋势线
+        </button>
+        <button
+          disabled={!levels.length}
+          className={shaded ? "on" : ""}
+          onClick={() => shade(!shaded)}
+        >
+          支撑压力
         </button>
       </div>
       <div className="legend">
@@ -325,8 +399,30 @@ export default function Chart({
               : ""}
           </span>
         )}
-        {fit && <span>60 期回归斜率 {fit.slope.toFixed(4)} / 期</span>}
+        {fit && (
+          <span>
+            {Math.abs(fit.slope * 59) / bars.at(-1)![2] < 0.03
+              ? "水平通道"
+              : fit.slope > 0
+                ? "上升通道"
+                : "下降通道"}{" "}
+            · 60 期回归斜率 {fit.slope.toFixed(4)} / 期
+          </span>
+        )}
       </div>
+      {levels.length > 0 && (
+        <div className="signals">
+          {levels.map((z) => (
+            <span
+              key={z.side}
+              style={{ color: z.side === "支撑" ? "#85bbff" : "#ffbb78" }}
+            >
+              {z.side}参考 {z.low.toFixed(d)} – {z.high.toFixed(d)} ·{" "}
+              {z.labels.join(" / ")}
+            </span>
+          ))}
+        </div>
+      )}
     </>
   );
 }

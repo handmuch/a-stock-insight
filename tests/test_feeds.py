@@ -17,7 +17,7 @@ class Feeds(unittest.TestCase):
         self.addCleanup(db.stop)
         self.now = datetime(2026, 12, 17, 15, 30)
         self.q = dict(symbol="sh600000", time="2026-12-17 15:00:01", matches=True,
-                      price=10, prev=9, ohlc=[9, 10, 8, 11])
+                      price=10, prev=9, bars=[["2026-12-17", 9, 10, 8, 11, 50]], ohlc=[9, 10, 8, 11])
 
     def test_compare(self):
         for other in (dict(self.q, price=11), dict(self.q, prev=10),
@@ -51,3 +51,10 @@ class Feeds(unittest.TestCase):
             self.assertTrue(series("sh600000", "m5")["cached"])
         with self.assertRaises(ValueError):
             validate(bars[::-1])
+
+    def test_precision_and_halt(self):
+        etf = dict(self.q, symbol="sh510300")
+        self.assertFalse(reconcile(etf, dict(etf, price=10.001), self.now)["matches"])
+        self.assertTrue(reconcile(self.q, dict(self.q, price=10.004), self.now)["matches"])
+        self.q["bars"][0][-1] = 0
+        self.assertFalse(reconcile(self.q, None, self.now)["matches"])

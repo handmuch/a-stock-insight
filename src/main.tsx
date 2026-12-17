@@ -24,6 +24,7 @@ import {
   indicators,
   type Quote,
 } from "./market";
+import Depth from "./Depth";
 import Periods from "./Periods";
 import "./style.css";
 
@@ -618,7 +619,12 @@ function App() {
                     <p>行情未通过校验，已暂停绘图与推演，请稍后刷新。</p>
                   )}
                 </article>
-                {q.matches && <Review q={q} />}
+                {q.matches && (
+                  <>
+                    <Review q={q} />
+                    <Depth q={q} />
+                  </>
+                )}
               </>
             )}
           </div>

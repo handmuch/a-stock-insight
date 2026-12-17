@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Bar, Quote } from "./market";
+import { decimals, type Bar, type Quote } from "./market";
 import { aggregate, trend } from "./technical";
 import Chart from "./Chart";
 const periods = {
@@ -62,7 +62,8 @@ export default function Periods({ q, cost }: { q: Quote; cost?: number }) {
     bars &&
     (data.time.slice(0, 10) !== q.time.slice(0, 10) ||
       (q.time.slice(11, 16) >= "15:00" &&
-        (Math.abs(bars.at(-1)![2] - q.price) > 0.00501 ||
+        (Math.abs(bars.at(-1)![2] - q.price) >
+          0.5 * 10 ** -decimals(q.symbol) + 1e-8 ||
           (source.startsWith("m") && data.time.slice(11, 16) < "15:00"))));
   return (
     <>

@@ -82,9 +82,10 @@ def minute_bars(symbol, period):
     return validate(bars)
 
 
-def same_price(a, b):
+def same_price(a, b, symbol):
     # Some index snapshots are rounded to two decimals.
-    return abs(a - b) <= 0.005001
+    tick = 0.001 if symbol.startswith(("sh5", "sz15", "sz16")) else 0.01
+    return abs(a - b) <= tick / 2 + 1e-8
 
 
 def reconcile(primary, alternate, now):
@@ -95,7 +96,7 @@ def reconcile(primary, alternate, now):
         q["bars"] = raw_days(q["symbol"], 360)
         last = q["bars"][-1]
         q["matches"] = last[0] == q["time"][:10] and all(
-            same_price(x, y) for x, y in zip(q["ohlc"], last[1:5]))
+            same_price(x, y, q["symbol"]) for x, y in zip(q["ohlc"], last[1:5]))
         q["check"] = "主源不可用 · 新浪原始日线"
     else:
         q = dict(primary, source="腾讯", check="新浪未返回 · 单源")
@@ -103,7 +104,7 @@ def reconcile(primary, alternate, now):
             q["comparison"] = {"time": alternate["time"], "price": alternate["price"]}
             if q["time"][:10] != alternate["time"][:10]:
                 q.update(matches=False, check="两源日期不同")
-            elif not all(same_price(q[k], alternate[k]) for k in ("price", "prev")):
+            elif not all(same_price(q[k], alternate[k], q["symbol"]) for k in ("price", "prev")):
                 q.update(matches=False, check="两源价格不同")
             else:
                 q["check"] = "腾讯与新浪价格一致"
@@ -112,6 +113,8 @@ def reconcile(primary, alternate, now):
     q["cached"] = False
     if not q["matches"] and "不同" not in q["check"]:
         q["check"] = "日线与报价不一致"
+    if q["bars"][-1][5] == 0:
+        q.update(matches=False, check="暂无成交 · 请确认停牌状态")
     if q["today"]:
         clock = now.strftime("%H:%M")
         trading = "09:30" <= clock <= "11:30" or "13:00" <= clock < "15:00"

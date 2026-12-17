@@ -199,3 +199,29 @@ export function bollinger(b: Bar[]) {
     count: widths.length,
   };
 }
+
+// A pivot requires two subsequent candles. Project only the latest two confirmed points per side.
+export function swingLines(b: Bar[]) {
+  const lines = [];
+  for (const column of [3, 4] as const) {
+    const pivots: number[] = [];
+    for (let i = Math.max(2, b.length - 60); i < b.length - 2; i++) {
+      const x = b[i][column];
+      if (
+        [-2, -1, 1, 2].every((j) =>
+          column === 3 ? x < b[i + j][column] : x > b[i + j][column],
+        )
+      )
+        pivots.push(i);
+    }
+    if (pivots.length < 2) continue;
+    const [a, z] = pivots.slice(-2);
+    const slope = (b[z][column] - b[a][column]) / (z - a);
+    const data = b.map((_, i) =>
+      i < a ? null : b[a][column] + (i - a) * slope,
+    );
+    if (data.at(-1)! > 0)
+      lines.push({ name: column === 3 ? "低点连线" : "高点连线", slope, data });
+  }
+  return lines;
+}
