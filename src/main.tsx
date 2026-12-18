@@ -650,7 +650,10 @@ function App() {
                         {q.check}
                         {!q.matches && (
                           <span>
-                            报价待核，暂停日线复盘与次日推演。分时可独立查看。
+                            {q.historyOnly
+                              ? "仅展示历史日线。"
+                              : "报价待核，暂停日线复盘与次日推演。"}
+                            分时可独立查看。
                           </span>
                         )}
                         {q.comparison && !q.cached && (
@@ -665,8 +668,12 @@ function App() {
                         <div className="legend">
                           持有 {pos.shares} 股 / 份　成本 {pos.cost}　
                           <span className={tone(q.price - pos.cost)}>
-                            {q.matches ? "浮动盈亏" : "按待核报价估算盈亏"} ¥
-                            {((q.price - pos.cost) * pos.shares).toFixed(2)}（
+                            {q.cached || !q.today
+                              ? "历史快照盈亏"
+                              : q.matches
+                                ? "浮动盈亏"
+                                : "按待核报价估算盈亏"}{" "}
+                            ¥{((q.price - pos.cost) * pos.shares).toFixed(2)}（
                             {pct(100 * (q.price / pos.cost - 1))}）
                           </span>
                         </div>
@@ -680,7 +687,7 @@ function App() {
                     version={version}
                   />
                 </article>
-                {q?.matches && (
+                {q?.matches && q.today && !q.cached && (
                   <>
                     <Review
                       q={q}

@@ -3,10 +3,11 @@
 import json
 import sqlite3
 from contextlib import closing, contextmanager
-from datetime import datetime
+from datetime import date, datetime
 from statistics import mean
 
 import feeds
+from sessions import is_session, next_session
 
 RULE = "MA-1"
 MARKET = "sh000001"
@@ -21,6 +22,11 @@ def database():
             PRIMARY KEY(rule, symbol, day))"""
         )
         db.execute("""CREATE TABLE IF NOT EXISTS tracking (symbol TEXT PRIMARY KEY)""")
+        db.execute(
+            """CREATE TABLE IF NOT EXISTS session_closes (
+            symbol TEXT NOT NULL, day TEXT NOT NULL, evidence TEXT NOT NULL,
+            PRIMARY KEY(symbol,day))"""
+        )
         yield db
 
 
@@ -74,14 +80,15 @@ def complete(q, now):
     day = now.date().isoformat()
     stamp = q["time"]
     closed = (
-        q["matches"]
+        (q["matches"] or q.get("historyOnly"))
         and stamp[11:16] >= "15:00"
         and datetime.fromisoformat(stamp) <= now.replace(tzinfo=None)
     )
     return [
         b
         for b in q["bars"]
-        if b[0] <= day and (b[0] < stamp[:10] or (closed and b[0] == stamp[:10]))
+        if b[0] <= day
+        and (b[0] < min(day, stamp[:10]) or (closed and b[0] == stamp[:10]))
     ]
 
 
@@ -115,27 +122,115 @@ def sessions(now):
     market = history(MARKET, now)
     if not market:
         return {}
-    dates = [b[0] for b in market["bars"] if b[5] > 0]
-    return dict(zip(dates, dates[1:]))
+    dates = {
+        b[0]
+        for b in market["bars"]
+        if b[5] > 0
+        and b[0] <= now.date().isoformat()
+        and is_session(date.fromisoformat(b[0]))
+    }
+    # Never turn two adjacent *rows* into adjacent sessions across a feed gap.
+    following = {}
+    for day in dates:
+        target = next_session(day)
+        if target in dates:
+            following[day] = target
+    return following
 
 
-def outcome(p, q, rows, following):
-    day = p["day"]
-    target = following.get(day)
-    if following and day < min(following):
-        return dict(day=None, skipped="超出指数日线窗口，无法确认次日")
-    if not target or not rows or target > max(rows):
+def close_evidence(q, bars):
+    if not bars or bars[-1][0] != q["time"][:10]:
+        return None
+    target = bars[-1]
+    return dict(
+        day=target[0],
+        bar=target,
+        base=bars[-2] if len(bars) > 1 else None,
+        prev=q["prev"],
+        source=q["source"],
+        adjusted=q["adjusted"],
+        stamp=q["time"],
+    )
+
+
+def read_closes(db, symbol, start):
+    return {
+        day: json.loads(data)
+        for day, data in db.execute(
+            "SELECT day,evidence FROM session_closes WHERE symbol=? AND day>=?",
+            (symbol, start),
+        )
+    }
+
+
+def check_basis(p, symbol, base, bar, evidence):
+    """Use the target day's own previous close even if verification runs later."""
+    if not feeds.same_price(base[2], p["close"], symbol):
+        return "除权或基准价变化"
+    if evidence:
+        if not feeds.same_price(evidence["prev"], p["close"], symbol):
+            return "除权或昨收口径变化"
+        if not feeds.same_price(evidence["bar"][2], bar[2], symbol):
+            return "次日收盘价口径变化"
+        if not feeds.same_volume(evidence["bar"][5], bar[5]):
+            return "次日成交量口径变化"
+    return None
+
+
+def outcome(p, symbol, target, evidence, rows):
+    if evidence:
+        base = evidence["base"]
+        if not base or base[0] != p["day"]:
+            return dict(day=target, skipped="缺少相邻交易日的基准价")
+        bar = evidence["bar"]
+        reason = check_basis(p, symbol, base, bar, evidence)
+        if reason:
+            return dict(day=target, skipped=reason)
+        return grade(p, bar)
+    if not rows or target >= max(rows):
         return None
     if target not in rows or rows[target][5] <= 0:
         return dict(day=target, skipped="停牌或缺少次日成交")
-    if day not in rows:
-        return dict(day=target, skipped="原始日线已超出窗口")
-    if not feeds.same_price(rows[day][2], p["close"], q["symbol"]) or (
-        target == q["time"][:10]
-        and not feeds.same_price(q["prev"], p["close"], q["symbol"])
-    ):
-        return dict(day=target, skipped="除权或价格口径变化")
-    return grade(p, rows[target])
+    return dict(day=target, skipped="缺少次日独立收盘快照，无法核对昨收")
+
+
+def settle(symbol, bars, evidence, now, index_arrived):
+    # Whichever feed arrives second can finish the pair. Never use a later
+    # quote's previous close or recompute a target bar from a revised series.
+    with database() as db:
+        pending = db.execute(
+            """SELECT symbol,plan FROM forecasts WHERE rule=? AND outcome IS NULL
+               AND day < ? AND (symbol=? OR ?)""",
+            (RULE, bars[-1][0], symbol, index_arrived),
+        ).fetchall()
+        if not pending:
+            return
+        following = sessions(now)
+        rows = {b[0]: b for b in bars}
+        for code, raw in pending:
+            p = json.loads(raw)
+            target = following.get(p["day"])
+            if not target:
+                continue
+            row = db.execute(
+                "SELECT evidence FROM session_closes WHERE symbol=? AND day=?",
+                (code, target),
+            ).fetchone()
+            proof = json.loads(row[0]) if row else None
+            if not proof and symbol == code and evidence and evidence["day"] == target:
+                proof = evidence
+            result = outcome(p, code, target, proof, rows if symbol == code else None)
+            if result:
+                result.update(
+                    verified=now.isoformat(" ", timespec="seconds"),
+                    source=proof["source"] if proof else None,
+                    checked=True,
+                )
+                db.execute(
+                    """UPDATE forecasts SET outcome=? WHERE rule=? AND symbol=?
+                              AND day=? AND outcome IS NULL""",
+                    (json.dumps(result), RULE, code, p["day"]),
+                )
 
 
 def sync(q, now, save=True):
@@ -149,32 +244,19 @@ def sync(q, now, save=True):
     make = (
         save
         and bars[-1][0] == today == q["time"][:10]
-        and now.weekday() < 5
+        and is_session(now.date())
         and q["time"][11:16] >= "15:00"
     )
-    with database() as db:
-        pending = db.execute(
-            """SELECT plan FROM forecasts WHERE rule=? AND symbol=?
-            AND outcome IS NULL AND day < ?""",
-            (RULE, symbol, bars[-1][0]),
-        ).fetchall()
-        if pending:
-            following = sessions(now)
-            rows = {b[0]: b for b in bars}
-            for (raw,) in pending:
-                p = json.loads(raw)
-                result = outcome(p, q, rows, following)
-                if result:
-                    result.update(
-                        verified=now.isoformat(" ", timespec="seconds"),
-                        source=q["source"],
-                    )
-                    db.execute(
-                        """UPDATE forecasts SET outcome=? WHERE rule=? AND symbol=?
-                        AND day=? AND outcome IS NULL""",
-                        (json.dumps(result), RULE, symbol, p["day"]),
-                    )
-        if make:
+    evidence = close_evidence(q, bars)
+    # Store even when the index has not arrived or the 21-bar window is short.
+    # Keep the first validated close immutable, just like the plan.
+    frozen = None
+    if make:
+        with database() as db:
+            db.execute(
+                "INSERT OR IGNORE INTO session_closes VALUES(?,?,?)",
+                (symbol, evidence["day"], json.dumps(evidence)),
+            )
             p = plan(bars)
             if p:
                 p.update(
@@ -192,11 +274,11 @@ def sync(q, now, save=True):
                 "SELECT plan FROM forecasts WHERE rule=? AND symbol=? AND day=?",
                 (RULE, symbol, today),
             ).fetchone()
-            if frozen:
-                return json.loads(frozen[0])
+    settle(symbol, bars, evidence, now, index_arrived=make and symbol == MARKET)
+    return json.loads(frozen[0]) if frozen else None
 
 
-def replay(bars, following):
+def replay(bars, following, symbol="", closes=None, archived=None):
     result = []
     for i in range(len(bars) - 2, 19, -1):
         target = bars[i + 1]
@@ -204,7 +286,22 @@ def replay(bars, following):
             continue
         p = plan(bars[i - 20 : i + 1])
         if p:
-            result.append(dict(**p, outcome=grade(p, target)))
+            prior = (archived or {}).get(p["day"])
+            basis = prior or p
+            evidence = (closes or {}).get(target[0])
+            reason = check_basis(basis, symbol, bars[i], target, evidence)
+            if prior and prior.get("outcome") and prior["outcome"].get("skipped"):
+                reason = prior["outcome"]["skipped"]
+            result.append(
+                dict(
+                    **p,
+                    outcome=(
+                        dict(day=target[0], skipped=reason)
+                        if reason
+                        else grade(p, target)
+                    )
+                )
+            )
         if len(result) >= 250:
             break
     return result
@@ -222,6 +319,7 @@ def report(symbol, now):
             WHERE rule=? AND symbol=? ORDER BY day DESC""",
             (RULE, symbol),
         ).fetchall()
+        closes = read_closes(db, symbol, bars[0][0] if bars else "")
         codes = [
             row[0]
             for row in db.execute(
@@ -229,17 +327,26 @@ def report(symbol, now):
                 (RULE,),
             )
         ]
+    if q:
+        evidence = close_evidence(q, complete(q, now))
+        if evidence:
+            closes.setdefault(evidence["day"], evidence)
+    archived = {}
+    for raw, raw_result in records:
+        p = json.loads(raw)
+        r = json.loads(raw_result) if raw_result else None
+        # Preserve earlier DB contents but never count an unaudited legacy score.
+        if r and not r.get("checked") and not r.get("skipped"):
+            r = dict(day=r.get("day"), skipped="旧版结果缺少交易日及昨收核验，暂不计分")
+        archived[p["day"]] = dict(**p, outcome=r)
     following = sessions(now)
     return dict(
         rule=RULE,
         symbol=symbol,
         codes=codes,
         tracking=tracked(),
-        records=[
-            dict(**json.loads(p), outcome=json.loads(r) if r else None)
-            for p, r in records
-        ],
-        replay=replay(bars, following),
+        records=list(archived.values()),
+        replay=replay(bars, following, symbol, closes, archived),
         calendar=bool(following),
         through=bars[-1][0] if bars else None,
         source=snapshot["source"] if snapshot else None,
@@ -249,7 +356,7 @@ def report(symbol, now):
 
 def due(now, last):
     """Once per close window, including a late process start on the same day."""
-    if now.weekday() >= 5 or now.strftime("%H:%M") < "15:05":
+    if not is_session(now.date()) or now.strftime("%H:%M") < "15:05":
         return None
     slot = (now.date(), 1 if now.strftime("%H:%M") < "15:35" else 2)
     return slot if slot != last else None

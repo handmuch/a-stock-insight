@@ -110,7 +110,8 @@ export default function Periods({ symbol, q, cost, version }: Props) {
         <>
           {period === "day" && q && !q.matches && (
             <div className="source warn">
-              历史日K · 截至 {bars.at(-1)![0]} · 未纳入待核报价
+              历史日K · 截至 {bars.at(-1)![0]}
+              {q.historyOnly ? " · 历史收盘" : " · 未纳入待核报价"}
             </div>
           )}
           {series && (

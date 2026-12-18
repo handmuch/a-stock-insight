@@ -67,3 +67,11 @@ test("日线落后时保留历史，核验失败排除报价当天及之后的�
   assert.deepEqual(dailyHistory({ ...quote, bars: days.slice(2) }), []);
   assert.equal(dailyHistory({ ...quote, matches: true }), days);
 });
+
+test("前端共用交易日历，跨年与长假不误刷新", () => {
+  const active = (day) => refreshWindow(new Date(day + "T10:00:00+08:00"));
+  assert.equal(active("2025-10-08"), false);
+  assert.equal(active("2025-10-09"), true);
+  assert.equal(active("2026-02-23"), false);
+  assert.equal(active("2026-02-24"), true);
+});

@@ -1,3 +1,4 @@
+import closures from "../data/closures.json" with { type: "json" };
 export type Bar = [string, number, number, number, number, number]; // date, open, close, low, high, lots
 export type Quote = {
   symbol: string;
@@ -14,6 +15,7 @@ export type Quote = {
   source: string;
   check: string;
   journalError?: boolean;
+  historyOnly?: boolean;
   forecast?: {
     direction: number;
     close: number;
@@ -107,19 +109,8 @@ export function refreshWindow(now: Date) {
     time.year + "-" + time.month + "-" + time.day + "T00:00:00Z",
   ).getUTCDay();
   if (weekday === 0 || weekday === 6) return false;
-  if (
-    time.year === "2026" &&
-    [
-      ["0101", "0103"],
-      ["0215", "0223"],
-      ["0404", "0406"],
-      ["0501", "0505"],
-      ["0619", "0621"],
-      ["0925", "0927"],
-      ["1001", "1007"],
-    ].some(([a, b]) => day >= a && day <= b)
-  )
-    return false;
+  const holidays = closures[time.year as keyof typeof closures] ?? [];
+  if (holidays.some(([a, b]) => day >= a && day <= b)) return false;
   return (
     (clock >= "0930" && clock <= "1130") ||
     (clock >= "1300" && clock <= "1500") ||
@@ -130,7 +121,7 @@ export function refreshWindow(now: Date) {
 
 // A failed quote check must not introduce the disputed day's candle or hide earlier sessions.
 export function dailyHistory(q: Quote) {
-  if (q.matches) return q.bars;
+  if (q.matches || q.historyOnly) return q.bars;
   const date = q.time.slice(0, 10);
   return q.bars.filter(([day]) => day < date);
 }

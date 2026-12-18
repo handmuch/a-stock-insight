@@ -10,13 +10,36 @@ from concurrent.futures import ThreadPoolExecutor
 
 import journal
 from feeds import (CN, FEED_ERRORS, minute_bars, persist, raw_days, read,
-                   reconcile, sina, validate)
+                   reconcile, same_volume, sina, validate)
 
 from pulse import api as pulse_api
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
 log = logging.getLogger(__name__)
+
+
+async def run_close_batch(codes):
+    # Retry only failures after all the other symbols have had a chance.
+    pending = list(dict.fromkeys([journal.MARKET, *codes]))
+    for run in range(2):
+        failed = []
+        for symbol in pending:
+            try:
+                result = await asyncio.to_thread(quote, symbol)
+                if isinstance(result, dict) and (
+                    result.get("cached") or not result.get("matches") or result.get("journalError")
+                ):
+                    failed.append(symbol)
+                    log.warning("Close not validated for %s: %s", symbol, result.get("check"))
+            except Exception:
+                # Cancellation is a BaseException and must still stop the task.
+                log.exception("Close attempt %s failed for %s", run + 1, symbol)
+                failed.append(symbol)
+        if not failed:
+            return
+        pending = failed
+    log.error("Close unavailable after retry: %s", pending)
 
 
 async def close_monitor():
@@ -27,14 +50,10 @@ async def close_monitor():
             if slot:
                 codes = await asyncio.to_thread(journal.tracked)
                 if codes:
-                    for symbol in dict.fromkeys([journal.MARKET, *codes]):
-                        try:
-                            await asyncio.to_thread(quote, symbol)
-                        except HTTPException:
-                            log.warning("Close unavailable for %s", symbol)
+                    await run_close_batch(codes)
                 last = slot
-        except (sqlite3.Error, *FEED_ERRORS):
-            log.exception("Close monitor failed")
+        except Exception:
+            log.exception("Close monitor failed, will retry on next tick")
         await asyncio.sleep(30)
 
 
@@ -75,8 +94,8 @@ def normalize(symbol, data):
     matches = (last[0] == date.date().isoformat()
                and all(abs(last[i] - float(q[j])) < 0.0001
                        for i, j in [(1, 5), (2, 3), (3, 34), (4, 33)])
-               and abs(last[5] - float(q[6])) <= 1)
-    return dict(symbol=symbol, name=q[1], price=price, prev=prev,
+               and same_volume(last[5], float(q[6])))
+    return dict(symbol=symbol, name=q[1], price=price, prev=prev, volume=float(q[6]),
                 time=date.isoformat(" "), bars=bars, matches=matches,
                 amount=float(q[37] or 0) / 10000,
                 adjusted="qfqday" in data, today=datetime.now(CN).date() == date.date())
@@ -106,20 +125,29 @@ def check_symbol(symbol):
         raise HTTPException(400, "证券代码格式错误")
 
 
+def cached_quote(previous, reason):
+    q = dict(previous, cached=True, today=False, check=reason)
+    q.pop("forecast", None)
+    return q
+
+
 @app.get("/api/quote/{symbol}")
 def quote(symbol: str):
     check_symbol(symbol)
     other = workers.submit(attempt, sina, symbol)
     main = attempt(primary, symbol)
     try:
-        result = reconcile(main, other.result(), datetime.now(CN))
+        alternate = other.result()
+        result = reconcile(main, alternate, datetime.now(CN))
     except FEED_ERRORS as exc:
         previous = persist(symbol, "quote")
         if previous:
-            return dict(previous, cached=True, today=False, check="离线缓存 · 刷新失败")
+            return cached_quote(previous, "离线缓存 · 刷新失败")
         raise HTTPException(502, "未取得行情，请检查证券代码或网络") from exc
-    if result["matches"]:
-        persist(symbol, "quote", result)
+    previous = (persist(symbol, "quote", result) if result["matches"]
+                else persist(symbol, "quote"))
+    if previous and previous["time"] > result["time"]:
+        return cached_quote(previous, "上游时间回退 · 使用较新缓存")
     try:
         if result["matches"]:
             result["forecast"] = journal.sync(result, datetime.now(CN))

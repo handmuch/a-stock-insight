@@ -1,4 +1,5 @@
 import asyncio
+import json
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -184,3 +185,131 @@ class Journal(unittest.TestCase):
             self.assertEqual(
                 [c.args[0] for c in quote.call_args_list], [journal.MARKET, self.symbol]
             )
+
+    def test_calendar_gap_cannot_consume_a_later_bar(self):
+        journal.sync(self.first, self.friday)
+        index = sample(24, journal.MARKET)
+        index["bars"].pop(-3)
+        feeds.persist(journal.MARKET, "quote", index)
+        q = sample(24)
+        q["bars"][-3][1:5] = [29, 29, 28, 30]
+        journal.sync(q, at("2026-12-23"), save=False)
+        self.assertIsNone(self.records()[0]["outcome"])
+        self.market(24)
+        journal.sync(q, at("2026-12-23"), save=False)
+        r = self.records()[0]["outcome"]
+        self.assertEqual(r["day"], "2026-12-21")
+        self.assertIn("skipped", r)
+
+    def test_calendar_never_jumps_over_a_missing_session(self):
+        from sessions import next_session
+
+        self.assertEqual(next_session("2025-12-31"), "2026-01-05")
+        self.assertEqual(next_session("2026-02-13"), "2026-02-24")
+        self.assertEqual(next_session("2026-12-18"), "2026-12-21")
+        self.assertIsNone(journal.due(at("2026-10-01"), None))
+
+    def test_delayed_index_retains_ex_date_evidence(self):
+        journal.sync(dict(self.first, adjusted=False), self.friday)
+        q = dict(sample(22), prev=25, adjusted=False)
+        q["bars"][-1][1:5] = [25, 26, 25, 27]
+        feeds.persist(self.symbol, "quote", q)
+        journal.sync(q, self.monday)
+        self.assertIsNone(self.records()[-1]["outcome"])
+        self.market(22)
+        later = dict(sample(23, clock="10:01:00"), prev=26, adjusted=False)
+        later["bars"][-2] = q["bars"][-1]
+        feeds.persist(self.symbol, "quote", later)
+        now = at("2026-12-22", "10:01:30")
+        journal.sync(later, now)
+        r = journal.report(self.symbol, now)
+        self.assertIn("skipped", r["records"][-1]["outcome"])
+        self.assertIn("skipped", r["replay"][0]["outcome"])
+
+    def test_delayed_valid_close_is_not_lost(self):
+        journal.sync(self.first, self.friday)
+        journal.sync(sample(22), self.monday)
+        self.market(22)
+        journal.sync(sample(23, clock="10:01:00"), at("2026-12-22", "10:02:00"))
+        self.assertTrue(self.records()[-1]["outcome"]["hit"])
+
+    def test_replay_uses_known_prev_even_without_saved_plan(self):
+        self.market(22)
+        q = dict(sample(22), prev=25)
+        feeds.persist(self.symbol, "quote", q)
+        r = journal.report(self.symbol, self.monday)
+        self.assertIn("skipped", r["replay"][0]["outcome"])
+        self.assertEqual(r["records"], [])
+
+    def test_monitor_isolates_broken_response_and_retries(self):
+        from http.client import IncompleteRead
+
+        journal.track(self.symbol, True)
+        with self.assertLogs("server", level="ERROR"), patch(
+            "server.quote", side_effect=[IncompleteRead(b"partial"), None, None]
+        ) as calls, patch("server.journal.due", return_value=1), patch(
+            "server.asyncio.sleep", side_effect=asyncio.CancelledError
+        ):
+            with self.assertRaises(asyncio.CancelledError):
+                asyncio.run(server.close_monitor())
+        self.assertEqual(
+            [x.args[0] for x in calls.call_args_list],
+            [journal.MARKET, self.symbol, journal.MARKET],
+        )
+
+    def test_index_arriving_last_settles_without_page_visit(self):
+        journal.sync(self.first, self.friday)
+        journal.sync(sample(22), self.monday)
+        self.market(22)
+        journal.sync(sample(22, journal.MARKET), self.monday)
+        with journal.database() as db:
+            row = db.execute(
+                "SELECT outcome FROM forecasts WHERE symbol=? AND day=?",
+                (self.symbol, "2026-12-18"),
+            ).fetchone()
+        self.assertTrue(json.loads(row[0])["hit"])
+
+    def test_existing_unchecked_score_is_preserved_but_excluded(self):
+        journal.sync(self.first, self.friday)
+        original = json.dumps(dict(hit=True, day="2026-12-22"))
+        with journal.database() as db:
+            db.execute("UPDATE forecasts SET outcome=?", (original,))
+        self.assertIn("skipped", self.records()[0]["outcome"])
+        with journal.database() as db:
+            self.assertEqual(
+                db.execute("SELECT outcome FROM forecasts").fetchone()[0], original
+            )
+
+    def test_first_close_is_not_replaced_by_a_later_revision(self):
+        journal.sync(self.first, self.friday)
+        journal.sync(sample(22), self.monday)
+        self.market(22)
+        changed = sample(22)
+        changed["bars"][-1][1:5] = [28, 28, 27, 29]
+        changed["bars"][-1][5] = 150
+        journal.sync(changed, self.monday)
+        r = self.records()[-1]["outcome"]
+        self.assertEqual(r["close"], 31)
+        self.assertEqual(r["ratio"], 1)
+        self.assertTrue(r["hit"])
+
+    def test_monitor_continues_next_window_after_failed_retries(self):
+        journal.track(self.symbol, True)
+        with self.assertLogs("server", level="ERROR"), patch(
+            "server.quote",
+            side_effect=[
+                RuntimeError("source"),
+                None,
+                RuntimeError("source"),
+                None,
+                None,
+            ],
+        ) as calls, patch("server.journal.due", side_effect=[1, 2]), patch(
+            "server.asyncio.sleep", side_effect=[None, asyncio.CancelledError]
+        ):
+            with self.assertRaises(asyncio.CancelledError):
+                asyncio.run(server.close_monitor())
+        self.assertEqual(
+            [c.args[0] for c in calls.call_args_list],
+            [journal.MARKET, self.symbol, journal.MARKET, journal.MARKET, self.symbol],
+        )
