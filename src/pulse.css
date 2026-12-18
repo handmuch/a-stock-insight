@@ -1,0 +1,138 @@
+.pulse {
+  margin-bottom: 14px;
+}
+.pulse .metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 12px 0;
+  gap: 12px;
+}
+.metrics > div {
+  border-left: 2px solid #334453;
+  padding: 0 10px;
+}
+.metrics b {
+  font-size: clamp(18px, 1.7vw, 26px);
+  font-weight: 550;
+}
+.breadth {
+  display: flex;
+  height: 7px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.breadth i {
+  background: var(--soft);
+}
+.breadth i:first-child {
+  background: #ff575e;
+}
+.breadth i:last-child {
+  background: #15d599;
+}
+.pulse-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 12px 0;
+}
+.pulse-tabs button,
+.pulse-tabs select {
+  padding: 5px 10px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+}
+.pulse-tabs .on {
+  border-color: #238981;
+}
+.scroll-list {
+  max-height: 265px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.scroll-list.tall {
+  max-height: 610px;
+}
+.rot {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr 1.1fr 1.2fr;
+  align-items: center;
+  gap: 6px;
+  text-align: right;
+  border-bottom: 1px solid var(--border);
+  padding: 9px 3px;
+  width: 100%;
+}
+.rot > span:first-child {
+  text-align: left;
+}
+.rot.labels {
+  font-size: 12px;
+  color: var(--soft);
+}
+.wide {
+  overflow: auto;
+}
+.wide table {
+  min-width: 555px;
+}
+.wide td,
+.wide th {
+  padding: 9px 4px;
+  white-space: nowrap;
+}
+.wide button {
+  padding: 0;
+  color: var(--a);
+}
+.pulse small {
+  line-height: 1.6;
+}
+@media (max-width: 780px) {
+  .pulse .metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .rot {
+    font-size: 12px;
+  }
+  .pulse-tabs button,
+  .pulse-tabs select {
+    font-size: 12px;
+    padding: 5px 6px;
+  }
+  .rot small {
+    font-size: 10px;
+  }
+}
+@media (max-width: 780px) {
+  .wide td:first-child,
+  .wide th:first-child {
+    position: sticky;
+    left: 0;
+    background: #111b26;
+    z-index: 1;
+    padding-right: 12px;
+  }
+  .wide:before {
+    content: "左右滑动查看全部列";
+    font-size: 11px;
+    color: var(--soft);
+  }
+  .wide {
+    scrollbar-width: thin;
+  }
+}
+.ladder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 9px 10px;
+  color: var(--soft);
+  font-size: 12px;
+  background: #172330;
+}
+.ladder b {
+  color: #ff777a;
+  font-size: 14px;
+}

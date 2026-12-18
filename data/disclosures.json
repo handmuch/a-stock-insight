@@ -1,0 +1,400 @@
+{
+  "159915": [
+    {
+      "period": "2025-06-30",
+      "published": "2025-08-30",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202508291736571553_1.pdf#page=48",
+      "holders": [
+        {
+          "name": "中央汇金投资有限责任公司",
+          "shares": 11362962941,
+          "pct": 28.32
+        },
+        {
+          "name": "中央汇金资产管理有限责任公司",
+          "shares": 5656821265,
+          "pct": 14.1
+        }
+      ]
+    },
+    {
+      "period": "2025-12-31",
+      "published": "2026-03-31",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202603301820871603_1.pdf#page=64",
+      "holders": [
+        {
+          "name": "中央汇金投资有限责任公司",
+          "shares": 11362962941,
+          "pct": 36.07
+        },
+        {
+          "name": "中央汇金资产管理有限责任公司",
+          "shares": 5656821265,
+          "pct": 17.96
+        }
+      ]
+    },
+    {
+      "period": "2026-06-30",
+      "published": "2026-08-31",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202608301828738228_1.pdf",
+      "holders": null
+    }
+  ],
+  "159919": [
+    {
+      "period": "2025-06-30",
+      "published": "2025-08-29",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202508281736044634_1.pdf#page=51",
+      "holders": [
+        {
+          "name": "中央汇金投资有限责任公司",
+          "shares": 19543686916,
+          "pct": 47.39
+        },
+        {
+          "name": "中央汇金资产管理有限责任公司",
+          "shares": 15954808069,
+          "pct": 38.69
+        }
+      ]
+    },
+    {
+      "period": "2025-12-31",
+      "published": "2026-03-30",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202603291820838477_1.pdf#page=66",
+      "holders": [
+        {
+          "name": "中央汇金投资有限责任公司",
+          "shares": 19543686916,
+          "pct": 47.88
+        },
+        {
+          "name": "中央汇金资产管理有限责任公司",
+          "shares": 15954808069,
+          "pct": 39.09
+        }
+      ]
+    },
+    {
+      "period": "2026-06-30",
+      "published": "2026-08-31",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202608301828737312_1.pdf",
+      "holders": null
+    }
+  ],
+  "510050": [
+    {
+      "period": "2025-06-30",
+      "published": "2025-08-30",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202508291736525274_1.pdf#page=40",
+      "holders": [
+        {
+          "name": "中央汇金投资有限责任公司",
+          "shares": 28791513899,
+          "pct": 48.84
+        },
+        {
+          "name": "中央汇金资产管理有限责任公司",
+          "shares": 19967517877,
+          "pct": 33.87
+        }
+      ]
+    },
+    {
+      "period": "2025-12-31",
+      "published": "2026-03-31",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202603301820866060_1.pdf#page=53",
+      "holders": [
+        {
+          "name": "中央汇金投资有限责任公司",
+          "shares": 28791513899,
+          "pct": 50.81
+        },
+        {
+          "name": "中央汇金资产管理有限责任公司",
+          "shares": 19967517877,
+          "pct": 35.24
+        }
+      ]
+    },
+    {
+      "period": "2026-06-30",
+      "published": "2026-08-31",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202608301828742424_1.pdf",
+      "holders": null
+    }
+  ],
+  "510300": [
+    {
+      "period": "2025-06-30",
+      "published": "2025-08-30",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202508291736534675_1.pdf#page=57",
+      "holders": [
+        {
+          "name": "中央汇金资产管理有限责任公司",
+          "shares": 37858474974,
+          "pct": 40.26
+        },
+        {
+          "name": "中央汇金投资有限责任公司",
+          "shares": 35654598859,
+          "pct": 37.91
+        }
+      ]
+    },
+    {
+      "period": "2025-12-31",
+      "published": "2026-03-31",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202603301820868083_1.pdf#page=75",
+      "holders": [
+        {
+          "name": "中央汇金资产管理有限责任公司",
+          "shares": 37858474974,
+          "pct": 42.62
+        },
+        {
+          "name": "中央汇金投资有限责任公司",
+          "shares": 35654598859,
+          "pct": 40.14
+        }
+      ]
+    },
+    {
+      "period": "2026-06-30",
+      "published": "2026-08-29",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202608291828684524_1.pdf",
+      "holders": null
+    }
+  ],
+  "510310": [
+    {
+      "period": "2025-06-30",
+      "published": "2025-08-30",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202508291736544826_1.pdf#page=56",
+      "holders": [
+        {
+          "name": "中央汇金资产管理有限责任公司",
+          "shares": 28538696695,
+          "pct": 41.8
+        },
+        {
+          "name": "中央汇金投资有限责任公司",
+          "shares": 27355388757,
+          "pct": 40.07
+        }
+      ]
+    },
+    {
+      "period": "2025-12-31",
+      "published": "2026-03-31",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202603301820873936_1.pdf#page=75",
+      "holders": [
+        {
+          "name": "中央汇金资产管理有限责任公司",
+          "shares": 28538696695,
+          "pct": 43.34
+        },
+        {
+          "name": "中央汇金投资有限责任公司",
+          "shares": 27355388757,
+          "pct": 41.54
+        }
+      ]
+    },
+    {
+      "period": "2026-06-30",
+      "published": "2026-08-31",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202608301828743058_1.pdf",
+      "holders": null
+    }
+  ],
+  "510330": [
+    {
+      "period": "2025-06-30",
+      "published": "2025-08-30",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202508291736527913_1.pdf#page=52",
+      "holders": [
+        {
+          "name": "中央汇金资产管理有限责任公司",
+          "shares": 21090791723,
+          "pct": 43.97
+        },
+        {
+          "name": "中央汇金投资有限责任公司",
+          "shares": 20937230572,
+          "pct": 43.65
+        }
+      ]
+    },
+    {
+      "period": "2025-12-31",
+      "published": "2026-03-31",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202603301820866235_1.pdf#page=68",
+      "holders": [
+        {
+          "name": "中央汇金资产管理有限责任公司",
+          "shares": 21090791723,
+          "pct": 44.47
+        },
+        {
+          "name": "中央汇金投资有限责任公司",
+          "shares": 20937230572,
+          "pct": 44.15
+        }
+      ]
+    },
+    {
+      "period": "2026-06-30",
+      "published": "2026-08-31",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202608301828742580_1.pdf",
+      "holders": null
+    }
+  ],
+  "510500": [
+    {
+      "period": "2025-06-30",
+      "published": "2025-08-30",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202508291736535522_1.pdf#page=57",
+      "holders": [
+        {
+          "name": "中央汇金投资有限责任公司",
+          "shares": 8235101633,
+          "pct": 43.31
+        },
+        {
+          "name": "中央汇金资产管理有限责任公司",
+          "shares": 5981977518,
+          "pct": 31.46
+        }
+      ]
+    },
+    {
+      "period": "2025-12-31",
+      "published": "2026-03-31",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202603301820875380_1.pdf#page=90",
+      "holders": [
+        {
+          "name": "中央汇金投资有限责任公司",
+          "shares": 8235101633,
+          "pct": 43.2
+        },
+        {
+          "name": "中央汇金资产管理有限责任公司",
+          "shares": 5981977518,
+          "pct": 31.38
+        }
+      ]
+    },
+    {
+      "period": "2026-06-30",
+      "published": "2026-08-31",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202608301828743003_1.pdf",
+      "holders": null
+    }
+  ],
+  "512100": [
+    {
+      "period": "2025-06-30",
+      "published": "2025-08-30",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202508291736532054_1.pdf#page=69",
+      "holders": [
+        {
+          "name": "中央汇金资产管理有限责任公司",
+          "shares": 13212186794,
+          "pct": 52.13
+        },
+        {
+          "name": "中央汇金投资有限责任公司",
+          "shares": 8956692256,
+          "pct": 35.34
+        }
+      ]
+    },
+    {
+      "period": "2025-12-31",
+      "published": "2026-03-31",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202603301820866365_1.pdf#page=114",
+      "holders": [
+        {
+          "name": "中央汇金资产管理有限责任公司",
+          "shares": 13212186794,
+          "pct": 51.51
+        },
+        {
+          "name": "中央汇金投资有限责任公司",
+          "shares": 8956692256,
+          "pct": 34.92
+        }
+      ]
+    },
+    {
+      "period": "2026-06-30",
+      "published": "2026-08-31",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202608301828742444_1.pdf",
+      "holders": null
+    }
+  ],
+  "588000": [
+    {
+      "period": "2025-06-30",
+      "published": "2025-08-30",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202508291736531342_1.pdf#page=44",
+      "holders": []
+    },
+    {
+      "period": "2025-12-31",
+      "published": "2026-03-31",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202603301820866046_1.pdf#page=65",
+      "holders": []
+    },
+    {
+      "period": "2026-06-30",
+      "published": "2026-08-31",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202608301828742576_1.pdf",
+      "holders": null
+    }
+  ],
+  "588080": [
+    {
+      "period": "2025-06-30",
+      "published": "2025-08-30",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202508291736536642_1.pdf#page=47",
+      "holders": [
+        {
+          "name": "中央汇金投资有限责任公司",
+          "shares": 11806564625,
+          "pct": 19.38
+        },
+        {
+          "name": "中央汇金资产管理有限责任公司",
+          "shares": 9800143835,
+          "pct": 16.08
+        }
+      ]
+    },
+    {
+      "period": "2025-12-31",
+      "published": "2026-03-31",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202603301820873952_1.pdf#page=64",
+      "holders": [
+        {
+          "name": "中央汇金投资有限责任公司",
+          "shares": 11806564625,
+          "pct": 22.92
+        },
+        {
+          "name": "中央汇金资产管理有限责任公司",
+          "shares": 9800143835,
+          "pct": 19.03
+        }
+      ]
+    },
+    {
+      "period": "2026-06-30",
+      "published": "2026-08-31",
+      "url": "https://pdf.dfcfw.com/pdf/H2_AN202608301828743177_1.pdf",
+      "holders": null
+    }
+  ]
+}

@@ -1,5 +1,7 @@
+import json
 import unittest
-from server import normalize, quote, HTTPException
+from unittest.mock import patch
+from server import normalize, primary, quote, HTTPException
 
 
 class Gateway(unittest.TestCase):
@@ -17,6 +19,12 @@ class Gateway(unittest.TestCase):
         self.assertTrue(q["matches"])
         self.assertEqual(q["bars"][0][1:], [8, 10, 7, 11, 200])
         self.assertEqual(q["amount"], 1)
+
+    def test_fallback_daily_host(self):
+        reply = json.dumps({"data": {"sh600000": self.data}})
+        with patch("server.read", side_effect=[OSError(), reply]) as read:
+            self.assertTrue(primary("sh600000")["matches"])
+            self.assertIn("web.ifzq.gtimg.cn", read.call_args.args[0])
 
     def test_mismatch(self):
         for i, bad in [(0, "2025-03-03"), (2, "9"), (5, "20")]:

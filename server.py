@@ -7,10 +7,12 @@ from concurrent.futures import ThreadPoolExecutor
 from feeds import (CN, FEED_ERRORS, minute_bars, persist, raw_days, read,
                    reconcile, sina, validate)
 
+from pulse import api as pulse_api
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
 app = FastAPI(title="A-Stock Insight")
+app.include_router(pulse_api)
 workers = ThreadPoolExecutor(max_workers=8)
 
 
@@ -44,9 +46,14 @@ def normalize(symbol, data):
 
 def primary(symbol):
     mode = "" if symbol.startswith(("sh5", "sz15", "sz16")) else "qfq"
-    url = "https://ifzq.gtimg.cn/appstock/app/fqkline/get?param="
-    payload = json.loads(read(f"{url}{symbol},day,,,360,{mode}"))
-    return normalize(symbol, payload["data"][symbol])
+    for host in ("ifzq.gtimg.cn", "web.ifzq.gtimg.cn"):
+        try:
+            url = f"https://{host}/appstock/app/fqkline/get?param="
+            payload = json.loads(read(f"{url}{symbol},day,,,360,{mode}"))
+            return normalize(symbol, payload["data"][symbol])
+        except FEED_ERRORS:
+            if host == "web.ifzq.gtimg.cn":
+                raise
 
 
 def attempt(fetch, symbol):

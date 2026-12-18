@@ -24,6 +24,7 @@ import {
   indicators,
   type Quote,
 } from "./market";
+import { Mood, LiveMoves, Rotation, Etf } from "./Pulse";
 import Depth from "./Depth";
 import Periods from "./Periods";
 import "./style.css";
@@ -40,7 +41,7 @@ type Rank = {
 type Quotes = Record<string, Quote | string>;
 const storage = "asi-book-v1";
 const tabs = ["我的持仓", "市场总览", "异动雷达", "宽基ETF"];
-const ranks = ["行业异动", "涨幅榜", "跌幅榜"];
+const ranks = ["盘中异动", "行业轮动", "涨幅榜", "跌幅榜"];
 async function get(path: string) {
   const response = await fetch("/api/" + path, {
     cache: "no-store",
@@ -145,9 +146,11 @@ function Review({ q }: { q: Quote }) {
   );
 }
 function Radar({
+  tracked,
   version,
   open,
 }: {
+  tracked: string[];
   version: number;
   open: (s: string) => void;
 }) {
@@ -158,7 +161,8 @@ function Radar({
     let active = true;
     set(undefined);
     fail("");
-    get("radar/" + ["sector", "up", "down"][kind])
+    if (kind < 2) return;
+    get("radar/" + ["", "", "up", "down"][kind])
       .then((r) => active && set(r))
       .catch(() => active && fail("榜单不可用，请刷新重试"));
     return () => {
@@ -178,29 +182,41 @@ function Radar({
           </button>
         ))}
       </div>
-      <small>
-        {error ||
-          (!result
-            ? "正在读取…"
-            : "新浪财经 · 抓取于 " +
-              result.fetched +
-              "，源未提供交易日期。" +
-              (!kind ? "按涨跌幅绝对值排序，点击查看代表股。" : ""))}
-      </small>
-      <div className="rank muted">
-        <span>{kind ? "股票" : "行业"}</span>
-        <span>涨跌幅</span>
-        <span>成交额</span>
-        <span>{kind ? "报价时间" : "代表股"}</span>
-      </div>
-      {result?.rows.map((r) => (
-        <button key={r.name} className="rank" onClick={() => open(r.symbol)}>
-          <span>{r.name}</span>
-          <span className={tone(r.pct)}>{pct(r.pct)}</span>
-          <span>{r.amount.toFixed(2)} 亿</span>
-          <span>{r.leader}</span>
-        </button>
-      ))}
+      {kind === 0 ? (
+        <LiveMoves version={version} open={open} tracked={tracked} />
+      ) : kind === 1 ? (
+        <Rotation version={version} open={open} />
+      ) : (
+        <>
+          <small>
+            {error ||
+              (!result
+                ? "正在读取…"
+                : "新浪财经 · 抓取于 " +
+                  result.fetched +
+                  "，源未提供交易日期。" +
+                  "点击名称查看详情。")}
+          </small>
+          <div className="rank muted">
+            <span>股票</span>
+            <span>涨跌幅</span>
+            <span>成交额</span>
+            <span>报价时间</span>
+          </div>
+          {result?.rows.map((r) => (
+            <button
+              key={r.name}
+              className="rank"
+              onClick={() => open(r.symbol)}
+            >
+              <span>{r.name}</span>
+              <span className={tone(r.pct)}>{pct(r.pct)}</span>
+              <span>{r.amount.toFixed(2)} 亿</span>
+              <span>{r.leader}</span>
+            </button>
+          ))}
+        </>
+      )}
     </article>
   );
 }
@@ -464,64 +480,61 @@ function App() {
           </aside>
           <div className="detail">
             {tab === 2 ? (
-              <Radar version={version} open={open} />
+              <Radar
+                version={version}
+                open={open}
+                tracked={[...positions, ...watch]}
+              />
             ) : tab !== 0 ? (
-              <article>
-                <h2>
-                  <Activity />
-                  {tabs[tab]}
-                </h2>
-                <small>腾讯 / 新浪 · 点击查看日线与核验状态</small>
-                <div className="rank muted">
-                  <span>名称</span>
-                  <span>涨跌幅</span>
-                  <span>成交额</span>
-                  <span>成交量 / 前5日均量</span>
-                </div>
-                {group.map((s) => {
-                  const r = quotes[s];
-                  return (
-                    <button key={s} className="rank" onClick={() => open(s)}>
-                      {typeof r === "object" ? (
-                        <>
-                          <span>
-                            {r.name}
-                            <small>
-                              {s} · {r.time.slice(5, 16)}
-                              {r.cached ? " 缓存" : !r.matches ? " 待核" : ""}
-                            </small>
-                          </span>
-                          <span className={tone(change(r))}>
-                            {pct(change(r))}
-                          </span>
-                          <span>{r.amount.toFixed(2)} 亿</span>
-                          <span>
-                            {r.matches && r.time.slice(11, 16) >= "15:00"
-                              ? (indicators(r.bars).ratio?.toFixed(2) ?? "—")
-                              : "—"}
-                          </span>
-                        </>
-                      ) : (
-                        s + (r ? " 暂不可用" : " …")
-                      )}
-                    </button>
-                  );
-                })}
-                {tab === 3 && (
-                  <p>
-                    持仓披露示例 ·{" "}
-                    <a
-                      target="_blank"
-                      rel="noreferrer"
-                      href="https://www.sse.com.cn/disclosure/fund/announcement/c/new/2025-08-30/510300_20250830_9SZQ.pdf#page=58"
-                    >
-                      510300 2025 年中报 §8.2
-                    </a>{" "}
-                    中央汇金投资有限责任公司期末持有
-                    37.91%。仅代表该期末，成交放量无法确认买方身份。
-                  </p>
+              <>
+                {tab === 1 ? (
+                  <Mood version={version} open={open} />
+                ) : (
+                  <Etf version={version} open={open} />
                 )}
-              </article>
+                <article>
+                  <h2>
+                    <Activity />
+                    {tabs[tab]}
+                  </h2>
+                  <small>腾讯 / 新浪 · 点击查看日线与核验状态</small>
+                  <div className="rank muted">
+                    <span>名称</span>
+                    <span>涨跌幅</span>
+                    <span>成交额</span>
+                    <span>成交量 / 前5日均量</span>
+                  </div>
+                  {group.map((s) => {
+                    const r = quotes[s];
+                    return (
+                      <button key={s} className="rank" onClick={() => open(s)}>
+                        {typeof r === "object" ? (
+                          <>
+                            <span>
+                              {r.name}
+                              <small>
+                                {s} · {r.time.slice(5, 16)}
+                                {r.cached ? " 缓存" : !r.matches ? " 待核" : ""}
+                              </small>
+                            </span>
+                            <span className={tone(change(r))}>
+                              {pct(change(r))}
+                            </span>
+                            <span>{r.amount.toFixed(2)} 亿</span>
+                            <span>
+                              {r.matches && r.time.slice(11, 16) >= "15:00"
+                                ? (indicators(r.bars).ratio?.toFixed(2) ?? "—")
+                                : "—"}
+                            </span>
+                          </>
+                        ) : (
+                          s + (r ? " 暂不可用" : " …")
+                        )}
+                      </button>
+                    );
+                  })}
+                </article>
+              </>
             ) : !q ? (
               <article>
                 <h2>
