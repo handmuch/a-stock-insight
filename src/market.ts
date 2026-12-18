@@ -13,6 +13,16 @@ export type Quote = {
   cached: boolean;
   source: string;
   check: string;
+  journalError?: boolean;
+  forecast?: {
+    direction: number;
+    close: number;
+    high: number;
+    low: number;
+    volume: number;
+    saved: string;
+    ma: number[];
+  } | null;
   comparison?: { time: string; price: number };
 };
 export const indices = [

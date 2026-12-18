@@ -25,6 +25,8 @@ import {
   type Quote,
 } from "./market";
 import { Mood, LiveMoves, Rotation, Etf } from "./Pulse";
+import { signal } from "./validation";
+import Journal from "./Journal";
 import Depth from "./Depth";
 import Periods from "./Periods";
 import "./style.css";
@@ -40,7 +42,7 @@ type Rank = {
 };
 type Quotes = Record<string, Quote | string>;
 const storage = "asi-book-v1";
-const tabs = ["我的持仓", "市场总览", "异动雷达", "宽基ETF"];
+const tabs = ["我的持仓", "市场总览", "异动雷达", "宽基ETF", "策略验证"];
 const ranks = ["盘中异动", "行业轮动", "涨幅榜", "跌幅榜"];
 async function get(path: string) {
   const response = await fetch("/api/" + path, {
@@ -75,7 +77,7 @@ function Spark({ q }: { q: Quote }) {
     </svg>
   );
 }
-function Review({ q }: { q: Quote }) {
+function Review({ q, verify }: { q: Quote; verify: () => void }) {
   const [, o, c, l, h] = q.bars.at(-1)!,
     { MA20, ratio, 前高: high, 前低: low } = indicators(q.bars),
     d = decimals(q.symbol);
@@ -121,11 +123,35 @@ function Review({ q }: { q: Quote }) {
         <h2>
           <TrendingUp />
           次日推演 · 日线
+          <button className="end" onClick={verify}>
+            查看验证
+          </button>
         </h2>
-        {high !== null && low !== null ? (
+        {q.forecast ? (
           <>
             <p>
-              前 20 日区间 {low.toFixed(d)} 至 {high.toFixed(d)}，
+              收盘已存档 · 次日方向{" "}
+              <b className={tone(q.forecast.direction)}>
+                {signal(q.forecast.direction)}
+              </b>
+              。MA5、MA10、MA20 分别为{" "}
+              {q.forecast.ma.map((x) => x.toFixed(d + 1)).join("、")}。
+            </p>
+            <p>
+              以下个交易日收盘核对。高于 {q.forecast.high.toFixed(d)}{" "}
+              且成交量达到 {(q.forecast.volume * 1.2).toFixed(0)}{" "}
+              手，记放量上破。低于 {q.forecast.low.toFixed(d)}，记向下破位。
+            </p>
+            <small>
+              锁定于 {q.forecast.saved.slice(0, 19)} · 基准收盘{" "}
+              {q.forecast.close.toFixed(d)}
+            </small>
+          </>
+        ) : high !== null && low !== null ? (
+          <>
+            <p>
+              {intraday ? "盘中预览，收盘后再存档。" : "仅展示观察条件。"}前 20
+              日区间 {low.toFixed(d)} 至 {high.toFixed(d)}，
               {c > high
                 ? "已越过上沿，关注回踩能否守住。"
                 : c < low
@@ -134,7 +160,7 @@ function Review({ q }: { q: Quote }) {
             </p>
             <p>
               下个交易日若收在 {high.toFixed(d)}{" "}
-              上方，观察成交量能否达到此前五日均量的 1.2 倍。若收在{" "}
+              上方，观察成交量能否达到截至本日五日均量的 1.2 倍。若收在{" "}
               {low.toFixed(d)} 下方，记录为向下破位。
             </p>
           </>
@@ -286,7 +312,7 @@ function App() {
   function open(s: string) {
     if (s === id) reload((v) => v + 1);
     select(s);
-    page(0);
+    if (tab !== 4) page(0);
     fail("");
     window.scrollTo(0, 0);
   }
@@ -479,7 +505,17 @@ function App() {
             </div>
           </aside>
           <div className="detail">
-            {tab === 2 ? (
+            {tab === 4 ? (
+              <Journal
+                key={id}
+                symbol={id}
+                quote={q}
+                market={quotes[indices[0]]}
+                version={version}
+                select={open}
+                back={() => page(0)}
+              />
+            ) : tab === 2 ? (
               <Radar
                 version={version}
                 open={open}
@@ -646,7 +682,13 @@ function App() {
                 </article>
                 {q?.matches && (
                   <>
-                    <Review q={q} />
+                    <Review
+                      q={q}
+                      verify={() => {
+                        page(4);
+                        window.scrollTo(0, 0);
+                      }}
+                    />
                     <Depth q={q} />
                   </>
                 )}

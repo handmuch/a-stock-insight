@@ -1,9 +1,14 @@
 """Loopback-only market gateway. No positions or credentials reach this server."""
+import asyncio
+from contextlib import asynccontextmanager, suppress
+import logging
+import sqlite3
 import json
 import re
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor
 
+import journal
 from feeds import (CN, FEED_ERRORS, minute_bars, persist, raw_days, read,
                    reconcile, sina, validate)
 
@@ -11,7 +16,40 @@ from pulse import api as pulse_api
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
-app = FastAPI(title="A-Stock Insight")
+log = logging.getLogger(__name__)
+
+
+async def close_monitor():
+    last = None
+    while True:
+        try:
+            slot = journal.due(datetime.now(CN), last)
+            if slot:
+                codes = await asyncio.to_thread(journal.tracked)
+                if codes:
+                    for symbol in dict.fromkeys([journal.MARKET, *codes]):
+                        try:
+                            await asyncio.to_thread(quote, symbol)
+                        except HTTPException:
+                            log.warning("Close unavailable for %s", symbol)
+                last = slot
+        except (sqlite3.Error, *FEED_ERRORS):
+            log.exception("Close monitor failed")
+        await asyncio.sleep(30)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    task = asyncio.create_task(close_monitor())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
+
+app = FastAPI(title="A-Stock Insight", lifespan=lifespan)
 app.include_router(pulse_api)
 workers = ThreadPoolExecutor(max_workers=8)
 
@@ -82,7 +120,28 @@ def quote(symbol: str):
         raise HTTPException(502, "未取得行情，请检查证券代码或网络") from exc
     if result["matches"]:
         persist(symbol, "quote", result)
+    try:
+        if result["matches"]:
+            result["forecast"] = journal.sync(result, datetime.now(CN))
+        else:
+            journal.remember_history(result, datetime.now(CN))
+    except (sqlite3.Error, *FEED_ERRORS):
+        log.exception("Forecast unavailable for %s", symbol)
+        result["journalError"] = True
     return result
+
+
+@app.get("/api/journal/{symbol}")
+def journal_report(symbol: str):
+    check_symbol(symbol)
+    return journal.report(symbol, datetime.now(CN))
+
+
+@app.put("/api/journal/{symbol}/tracking")
+def journal_tracking(symbol: str, enabled: bool):
+    check_symbol(symbol)
+    journal.track(symbol, enabled)
+    return dict(tracking=journal.tracked())
 
 
 @app.get("/api/series/{symbol}/{period}")

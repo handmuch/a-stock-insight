@@ -1,0 +1,151 @@
+.journal article + article {
+  margin-top: 14px;
+}
+.journal .j-top {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.j-top strong {
+  font-size: 20px;
+}
+.j-top button,
+.j-top b + small + select,
+.j-tabs select {
+  margin-left: auto;
+}
+.journal .j-top button {
+  padding: 5px 10px;
+  font-size: 13px;
+  border: 1px solid var(--a);
+}
+.journal summary {
+  color: var(--a);
+  font-size: 13px;
+  cursor: pointer;
+  margin: 12px 0;
+}
+.j-plan {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1.2fr 1fr;
+  border: 1px solid var(--border);
+  background: #0e1720;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.j-plan div {
+  color: var(--soft);
+  padding: 12px 16px;
+  font-size: 12px;
+}
+.j-plan b {
+  display: block;
+  font-size: clamp(16px, 1.45vw, 22px);
+  margin: 4px 0;
+  font-weight: 550;
+}
+.j-plan b:not(.up, .down) {
+  color: #eff6ff;
+}
+.j-strip {
+  display: flex;
+  gap: 1px;
+  height: 22px;
+  margin: 15px 0 8px;
+}
+.j-strip i {
+  flex: 1;
+  background: #354657;
+  border-radius: 2px;
+}
+.journal [data-hit="命中"] {
+  color: var(--a);
+}
+.journal [data-hit="未中"] {
+  color: #ffb15b;
+}
+.j-strip i[data-hit="命中"],
+.j-strip i[data-hit="未中"] {
+  background: currentColor;
+}
+.j-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.5fr 1fr 1fr 1fr;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  font-size: 13px;
+}
+.j-row span:first-child {
+  text-align: left;
+}
+.j-row svg {
+  vertical-align: middle;
+  width: 14px;
+  margin-left: 3px;
+}
+.j-row[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.j-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 22px;
+  background: #182635;
+  padding: 12px;
+  color: #bcc9d6;
+  font-size: 13px;
+}
+@media (min-width: 1051px) and (max-width: 1350px) {
+  header nav button {
+    padding: 0 9px;
+    font-size: 14px;
+  }
+  header form {
+    width: 16vw;
+  }
+}
+@media (max-width: 960px) {
+  .j-plan {
+    grid-template-columns: 1fr 1fr;
+  }
+  .j-row {
+    grid-template-columns: 1.4fr 1fr 1fr 1.1fr;
+  }
+  .j-row span:nth-child(3),
+  .j-row span:nth-child(5) {
+    display: none;
+  }
+  .j-detail span {
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 760px) {
+  nav button {
+    padding: 0 3px;
+    font-size: clamp(12px, 3.4vw, 14px);
+  }
+  .journal .j-top {
+    gap: 6px;
+  }
+  .j-top strong {
+    font-size: 16px;
+  }
+  .j-plan div {
+    padding: 9px;
+  }
+  .j-row {
+    font-size: 12px;
+  }
+  .journal .j-top button {
+    font-size: 12px;
+  }
+  .j-row svg {
+    width: 11px;
+  }
+}
