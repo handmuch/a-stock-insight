@@ -225,3 +225,24 @@ export function swingLines(b: Bar[]) {
   }
   return lines;
 }
+
+// Minute bars use end times. Leave missing and future minutes empty, skipping lunch.
+export function intraday(bars: Bar[]) {
+  const day = bars.at(-1)?.[0].slice(0, 10);
+  const latest = bars.filter(([stamp]) => stamp.slice(0, 10) === day);
+  const metrics = studies(latest);
+  const lookup = new Map(latest.map(([stamp], i) => [stamp.slice(11, 16), i]));
+  return Array.from({ length: 241 }, (_, i) => {
+    const minutes = i <= 120 ? 570 + i : 780 + i - 120;
+    const time =
+      String(Math.floor(minutes / 60)).padStart(2, "0") +
+      ":" +
+      String(minutes % 60).padStart(2, "0");
+    const index = lookup.get(time);
+    return {
+      time,
+      bar: index == null ? null : latest[index],
+      average: index == null ? null : metrics[index].VWAP,
+    };
+  });
+}

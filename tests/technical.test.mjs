@@ -56,3 +56,27 @@ test("分钟近似 VWAP 每日重置", () => {
   ]);
   assert.equal(x[1].VWAP, 12);
 });
+
+import { intraday } from "../src/technical.ts";
+test("分时按最新交易日重算均价，保留午休前后两端，空缺不补价", () => {
+  const bars = [
+    ["2026-12-17 15:00", 20, 20, 20, 20, 100],
+    ["2026-12-18 09:30", 10, 10, 10, 10, 1],
+    ["2026-12-18 11:30", 12, 12, 12, 12, 3],
+    ["2026-12-18 13:01", 14, 14, 14, 14, 1],
+  ];
+  const points = intraday(bars);
+  assert.equal(points.length, 241);
+  assert.equal(points[0].average, 10);
+  assert.equal(points[1].bar, null);
+  assert.equal(points[120].time, "11:30");
+  assert.equal(points[120].average, 11.5);
+  assert.equal(points[121].time, "13:01");
+  assert.equal(points[121].average, 12);
+  assert.equal(points.at(-1).time, "15:00");
+  assert.equal(points.at(-1).bar, null);
+  assert.equal(
+    intraday([["2026-12-18 09:31", 10, 10, 10, 10, 0]])[1].average,
+    null,
+  );
+});

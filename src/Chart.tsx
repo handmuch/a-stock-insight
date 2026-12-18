@@ -11,7 +11,14 @@ import {
 import { CanvasRenderer } from "echarts/renderers";
 import { indicators, decimals, type Bar } from "./market";
 import { distribution, zones } from "./levels";
-import { swingLines, bollinger, channel, studies, trend } from "./technical";
+import {
+  swingLines,
+  bollinger,
+  channel,
+  studies,
+  trend,
+  intraday,
+} from "./technical";
 const panels = {
   成交量: ["VOL5", "VOL10"],
   MACD: ["DIF", "DEA", "MACD"],
@@ -423,6 +430,142 @@ export default function Chart({
           ))}
         </div>
       )}
+    </>
+  );
+}
+
+export function Intraday({
+  bars,
+  symbol,
+  name,
+}: {
+  bars: Bar[];
+  symbol: string;
+  name: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const points = useMemo(() => intraday(bars), [bars]);
+  const d = decimals(symbol);
+  const latest = points.filter((p) => p.bar).at(-1);
+  const priceColor = "#82ceff",
+    avgColor = "#ffc652";
+  useEffect(() => {
+    if (!ref.current) return;
+    const chart = ec.init(ref.current);
+    chart.setOption({
+      animation: false,
+      grid: [
+        { left: 6, right: 20, top: 14, bottom: "29%", containLabel: true },
+        { left: 6, right: 20, top: "74%", bottom: 10, containLabel: true },
+      ],
+      tooltip: {
+        trigger: "axis",
+        confine: true,
+        backgroundColor: "#141f2b",
+        borderColor: "#435365",
+        textStyle: { color: "#eef5ff" },
+        axisPointer: { type: "cross" },
+      },
+      axisPointer: { link: [{ xAxisIndex: "all" }] },
+      xAxis: [0, 1].map((gridIndex) => ({
+        gridIndex,
+        type: "category",
+        data: points.map((x) => x.time),
+        axisLabel: {
+          show: !!gridIndex,
+          color: "#b8c5d3",
+          interval: 59,
+          hideOverlap: true,
+        },
+        axisTick: { show: false },
+        axisLine: { show: false },
+      })),
+      yAxis: [0, 1].map((gridIndex) => ({
+        gridIndex,
+        scale: !gridIndex,
+        splitNumber: gridIndex ? 2 : 5,
+        axisLabel: {
+          width: 52,
+          align: "right",
+          color: "#b8c5d3",
+          formatter: (v: number) =>
+            gridIndex
+              ? v >= 10000
+                ? (v / 10000).toFixed(1) + "万"
+                : String(v)
+              : v.toFixed(d),
+        },
+        splitLine: { lineStyle: { color: "#202e3d" } },
+      })),
+      series: [
+        {
+          name: "分时价",
+          type: "line",
+          symbol: latest?.time === "09:30" ? "circle" : "none",
+          color: priceColor,
+          lineStyle: { width: 1.6 },
+          areaStyle: { opacity: 0.06 },
+          data: points.map((p) => p.bar?.[2].toFixed(d) ?? "-"),
+        },
+        {
+          name: "估算均价",
+          type: "line",
+          symbol: "none",
+          color: avgColor,
+          lineStyle: { width: 1.4 },
+          data: points.map((p) => p.average?.toFixed(d) ?? "-"),
+        },
+        {
+          name: "成交量（手）",
+          type: "bar",
+          xAxisIndex: 1,
+          yAxisIndex: 1,
+          data: points.map(({ bar: b }) =>
+            b
+              ? {
+                  value: b[5],
+                  itemStyle: {
+                    color:
+                      b[2] > b[1]
+                        ? "#ff545c"
+                        : b[2] < b[1]
+                          ? "#16cb91"
+                          : "#8995a2",
+                  },
+                }
+              : "-",
+          ),
+        },
+      ],
+    });
+    const resize = new ResizeObserver(() => chart.resize());
+    resize.observe(ref.current);
+    return () => {
+      resize.disconnect();
+      chart.dispose();
+    };
+  }, [points, d, latest]);
+  if (!latest) return <p>暂无交易时段内的分钟数据。</p>;
+  return (
+    <>
+      <div className="legend">
+        <span style={{ color: priceColor }}>
+          分时价 {latest.bar?.[2].toFixed(d)}
+        </span>
+        <span style={{ color: avgColor }}>
+          估算均价 {latest.average?.toFixed(d) ?? "—"}
+        </span>
+        <span>分钟成交量（手）</span>
+      </div>
+      <div
+        ref={ref}
+        className="chart"
+        role="img"
+        aria-label={name + "分时走势、估算均价和成交量"}
+      />
+      <div className="signals">
+        按当日可用分钟线计算，均价以每分钟高低收均值按成交量加权。末分钟可能尚未结束。
+      </div>
     </>
   );
 }

@@ -535,104 +535,116 @@ function App() {
                   })}
                 </article>
               </>
-            ) : !q ? (
-              <article>
-                <h2>
-                  {id} · {typeof data === "string" ? data : "正在读取行情…"}
-                </h2>
-              </article>
             ) : (
               <>
                 <article className="plot">
-                  <div className="summary">
-                    <div>
-                      <h1>
-                        {q.name} <em>{id}</em>
-                        <button
-                          aria-label="切换自选"
-                          onClick={() => toggle(id)}
-                        >
-                          <Star
-                            color={
-                              watch.includes(id) ? "#ffc652" : "currentColor"
-                            }
-                            fill={watch.includes(id) ? "#ffc652" : "none"}
-                          />
-                        </button>
-                      </h1>
-                      <small>
-                        {q.cached ? "缓存" : q.source + "行情"} · {q.time}{" "}
-                        {!q.today
-                          ? "历史快照"
-                          : q.time.slice(11, 16) < "15:00"
-                            ? "盘中快照"
-                            : "收盘时段快照"}
-                      </small>
-                    </div>
-                    <div className={tone(change(q))}>
-                      <strong>{q.price.toFixed(d)}</strong> {pct(change(q))}
-                      <small>
-                        {q.adjusted ? "前复权" : "原始日线"} · 昨收{" "}
-                        {q.prev.toFixed(d)}
-                      </small>
-                    </div>
-                    {q.matches && (
-                      <div className="stats">
-                        {["今开", "最高", "最低", "成交额"].map((t, i) => (
-                          <span key={t}>
-                            {t}{" "}
-                            <b>
-                              {i === 3
-                                ? q.amount.toFixed(2) + " 亿"
-                                : Number(q.bars.at(-1)![[1, 4, 3][i]]).toFixed(
-                                    d,
-                                  )}
-                            </b>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {!indices.includes(id) && (
-                      <button
-                        className="on"
-                        onClick={() => form("position", id)}
-                      >
-                        {pos ? "编辑持仓" : "加入持仓"}
-                      </button>
-                    )}
-                  </div>
-                  <div
-                    className={
-                      "source " +
-                      (!q.matches || !q.comparison || q.cached ? "warn" : "")
-                    }
-                  >
-                    {q.check}
-                    {q.comparison && !q.cached && (
-                      <span>
-                        新浪 {q.comparison.price.toFixed(d)} ·{" "}
-                        {q.comparison.time}
-                      </span>
-                    )}
-                    {q.cached && <span>仅供历史查看</span>}
-                  </div>
-                  {pos && (
-                    <div className="legend">
-                      持有 {pos.shares} 股 / 份　成本 {pos.cost}　
-                      <span className={tone(q.price - pos.cost)}>
-                        浮动盈亏 ¥
-                        {((q.price - pos.cost) * pos.shares).toFixed(2)}（
-                        {pct(100 * (q.price / pos.cost - 1))}）
-                      </span>
-                    </div>
-                  )}
-                  {q.matches ? (
-                    <Periods q={q} cost={pos?.cost} />
+                  {!q ? (
+                    <h2>
+                      {id} · {typeof data === "string" ? data : "正在读取行情…"}
+                    </h2>
                   ) : (
-                    <p>行情未通过校验，已暂停绘图与推演，请稍后刷新。</p>
+                    <>
+                      <div className="summary">
+                        <div>
+                          <h1>
+                            {q.name} <em>{id}</em>
+                            <button
+                              aria-label="切换自选"
+                              onClick={() => toggle(id)}
+                            >
+                              <Star
+                                color={
+                                  watch.includes(id)
+                                    ? "#ffc652"
+                                    : "currentColor"
+                                }
+                                fill={watch.includes(id) ? "#ffc652" : "none"}
+                              />
+                            </button>
+                          </h1>
+                          <small>
+                            {q.cached ? "缓存" : q.source + "行情"} · {q.time}{" "}
+                            {!q.today
+                              ? "历史快照"
+                              : q.time.slice(11, 16) < "15:00"
+                                ? "盘中快照"
+                                : "收盘时段快照"}
+                          </small>
+                        </div>
+                        <div className={tone(change(q))}>
+                          <strong>{q.price.toFixed(d)}</strong> {pct(change(q))}
+                          <small>
+                            {q.adjusted ? "前复权" : "原始日线"} · 昨收{" "}
+                            {q.prev.toFixed(d)}
+                          </small>
+                        </div>
+                        {q.matches && (
+                          <div className="stats">
+                            {["今开", "最高", "最低", "成交额"].map((t, i) => (
+                              <span key={t}>
+                                {t}{" "}
+                                <b>
+                                  {i === 3
+                                    ? q.amount.toFixed(2) + " 亿"
+                                    : Number(
+                                        q.bars.at(-1)![[1, 4, 3][i]],
+                                      ).toFixed(d)}
+                                </b>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        {!indices.includes(id) && (
+                          <button
+                            className="on"
+                            onClick={() => form("position", id)}
+                          >
+                            {pos ? "编辑持仓" : "加入持仓"}
+                          </button>
+                        )}
+                      </div>
+                      <div
+                        className={
+                          "source " +
+                          (!q.matches || !q.comparison || q.cached
+                            ? "warn"
+                            : "")
+                        }
+                      >
+                        {q.check}
+                        {!q.matches && (
+                          <span>
+                            报价待核，暂停日线复盘与次日推演。分时可独立查看。
+                          </span>
+                        )}
+                        {q.comparison && !q.cached && (
+                          <span>
+                            新浪 {q.comparison.price.toFixed(d)} ·{" "}
+                            {q.comparison.time}
+                          </span>
+                        )}
+                        {q.cached && <span>仅供历史查看</span>}
+                      </div>
+                      {pos && (
+                        <div className="legend">
+                          持有 {pos.shares} 股 / 份　成本 {pos.cost}　
+                          <span className={tone(q.price - pos.cost)}>
+                            {q.matches ? "浮动盈亏" : "按待核报价估算盈亏"} ¥
+                            {((q.price - pos.cost) * pos.shares).toFixed(2)}（
+                            {pct(100 * (q.price / pos.cost - 1))}）
+                          </span>
+                        </div>
+                      )}
+                    </>
                   )}
+                  <Periods
+                    symbol={id}
+                    q={q}
+                    cost={pos?.cost}
+                    version={version}
+                  />
                 </article>
-                {q.matches && (
+                {q?.matches && (
                   <>
                     <Review q={q} />
                     <Depth q={q} />

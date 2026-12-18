@@ -117,3 +117,10 @@ export function refreshWindow(now: Date) {
     clock === "1535"
   );
 }
+
+// A failed quote check must not introduce the disputed day's candle or hide earlier sessions.
+export function dailyHistory(q: Quote) {
+  if (q.matches) return q.bars;
+  const date = q.time.slice(0, 10);
+  return q.bars.filter(([day]) => day < date);
+}

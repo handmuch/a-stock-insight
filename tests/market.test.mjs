@@ -52,3 +52,18 @@ test("北京时间、午休、周末、节日与盘后补刷", () => {
   for (const t of ["12-17T11:31", "12-17T18:00", "12-19T13:05", "10-01T10:00"])
     assert.equal(active(t), false);
 });
+
+import { dailyHistory } from "../src/market.ts";
+test("日线落后时保留历史，核验失败排除报价当天及之后的记录", () => {
+  const days = ["2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19"].map(
+    (day) => [day, 10, 10, 9, 11, 30],
+  );
+  const quote = { time: "2026-12-18 14:13:39", matches: false, bars: days };
+  assert.deepEqual(dailyHistory(quote), days.slice(0, 2));
+  assert.deepEqual(
+    dailyHistory({ ...quote, bars: days.slice(0, 2) }),
+    days.slice(0, 2),
+  );
+  assert.deepEqual(dailyHistory({ ...quote, bars: days.slice(2) }), []);
+  assert.equal(dailyHistory({ ...quote, matches: true }), days);
+});
